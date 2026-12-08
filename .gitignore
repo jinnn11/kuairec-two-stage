@@ -1,0 +1,18 @@
+# Data and model artifacts (download with scripts/download_data.sh)
+data/
+artifacts/
+logs/
+
+# Python
+__pycache__/
+*.py[oc]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local notes
+PLAN.md
+NOTES.md
+notes/
+.DS_Store
