@@ -1,0 +1,55 @@
+{
+  "item_churn": {
+    "test_views_on_items_unseen_in_history": 0.4374,
+    "test_views_on_history_top100_items": 0.001,
+    "history_views_on_history_top100_items": 0.0722,
+    "spearman_item_views_history_vs_test": -0.358
+  },
+  "like_rate": {
+    "logged_test": 0.0782,
+    "full_info": 0.0464
+  },
+  "retrieval_recall@100": {
+    "logged/random": 0.0115,
+    "logged/popularity": 0.0071,
+    "logged/item_knn": 0.0108,
+    "logged/two_tower": 0.0141,
+    "logged/two_tower_no_logq": 0.0136,
+    "logged_small_users/random": 0.0132,
+    "logged_small_users/popularity": 0.0015,
+    "logged_small_users/item_knn": 0.0051,
+    "logged_small_users/two_tower": 0.0081,
+    "logged_small_users/two_tower_no_logq": 0.0056,
+    "full_info/random": 0.0546,
+    "full_info/popularity": 0.3163,
+    "full_info/item_knn": 0.3585,
+    "full_info/two_tower": 0.262,
+    "full_info/two_tower_no_logq": 0.1304
+  },
+  "retrieval_kendall_tau_logged_vs_full": -0.2,
+  "retrieval_item_knn_over_two_tower_full_info": 0.3684,
+  "ranking_ndcg@10": {
+    "logged/random": 0.2861,
+    "logged/popularity": 0.3342,
+    "logged/two_tower": 0.4219,
+    "logged/lgbm_regression": 0.598,
+    "logged/lgbm_lambdarank": 0.594,
+    "full_info_two_stage/random": 0.3486,
+    "full_info_two_stage/popularity": 0.6462,
+    "full_info_two_stage/two_tower": 0.5064,
+    "full_info_two_stage/lgbm_regression": 0.6837,
+    "full_info_two_stage/lgbm_lambdarank": 0.6833,
+    "full_info_random_candidates/random": 0.3297,
+    "full_info_random_candidates/popularity": 0.5763,
+    "full_info_random_candidates/two_tower": 0.4893,
+    "full_info_random_candidates/lgbm_regression": 0.6447,
+    "full_info_random_candidates/lgbm_lambdarank": 0.6447
+  },
+  "ranking_lgbm_lift_over_popularity_logged": 0.7894,
+  "ranking_lgbm_lift_over_popularity_full_info": 0.058,
+  "ranking_lift_overstatement_factor": 13.6,
+  "two_stage_full_info_like_rate@10": 0.6248,
+  "two_stage_full_info_like_rate@10_popularity": 0.5452,
+  "serving_p50_ms": 4.31,
+  "serving_p95_ms": 6.63
+}

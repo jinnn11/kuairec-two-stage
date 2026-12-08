@@ -1,0 +1,9 @@
+stage,metric,protocol_a,protocol_b,kendall_tau,best_a,best_b,same_winner
+retrieval,trecall@100,logged,full_info,-0.2,two_tower,item_knn,False
+retrieval,recall@100,logged,full_info,-0.2,two_tower,item_knn,False
+retrieval,coverage@100,logged,full_info,0.6,random,random,True
+retrieval,trecall@20,logged,full_info,0.0,two_tower,item_knn,False
+retrieval (same users),trecall@100,logged_small_users,full_info,-0.6,random,item_knn,False
+ranking,ndcg@10,logged,full_info_two_stage,0.8,lgbm_regression,lgbm_regression,True
+ranking,ndcg@10,logged,full_info_random_candidates,0.8,lgbm_regression,lgbm_regression,True
+ranking (IPW logged),ndcg@10,logged_ipw,full_info_two_stage,0.2,lgbm_lambdarank,lgbm_regression,False

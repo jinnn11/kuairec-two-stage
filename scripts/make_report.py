@@ -61,7 +61,24 @@ def bar_pair(ax, labels, a_vals, b_vals, a_name, b_name, title, xlabel):
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
     ax.set_xlim(0, max(max(a_vals), max(b_vals)) * 1.22)
-    ax.legend(frameon=False, loc="lower right", fontsize=8)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.45, -0.2), ncol=1, fontsize=8)
+
+
+def panels(ax, labels, vals, color, title, xlabel):
+    import numpy as np
+
+    y = np.arange(len(labels))
+    ax.barh(y, vals, height=0.6, color=color)
+    best = int(np.argmax(vals))
+    for yy, v in zip(y, vals):
+        ax.text(v, yy, f" {v:.3f}" + ("  best" if yy == best else ""), va="center", fontsize=8, color=INK)
+    ax.set_yticks(y, labels)
+    ax.invert_yaxis()
+    ax.set_xlabel(xlabel, fontsize=9)
+    ax.set_title(title, loc="left", color=INK, fontsize=10)
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.set_xlim(0, max(vals) * 1.45)
 
 
 def main() -> None:
@@ -98,11 +115,14 @@ def main() -> None:
     # Figure 1: retrieval, truncated recall@100 by protocol
     order = [m for m in ["two_tower", "two_tower_no_logq", "item_knn", "popularity", "random"] if m in set(ret.model)]
     p = ret.pivot(index="model", columns="col", values="trecall@100").loc[order]
-    fig, ax = plt.subplots(figsize=(6.4, 3.2))
-    bar_pair(ax, [RET_LABEL[m] for m in order], p["logged"], p["full_info"],
-             f"Logged test ({split['rows_per_period']['2']:,} held-out views)",
-             f"Full information (small matrix, {split['small_pairs']:,} pairs)",
-             "Retrieval: same models, two test sets", "Recall@100 (hits / min(100, #liked))")
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.0, 3.0), sharey=True)
+    labels = [RET_LABEL[m] for m in order]
+    panels(a1, labels, p["logged"].to_numpy(), BLUE,
+           f"Logged test: {split['rows_per_period']['2']:,} held-out views", "Recall@100")
+    panels(a2, labels, p["full_info"].to_numpy(), ORANGE,
+           f"Full information: {split['small_pairs']:,} observed pairs", "Recall@100")
+    fig.suptitle("Retrieval: the same five models, ranked by two test sets", x=0.02, ha="left", color=INK, fontsize=11)
+    fig.tight_layout()
     fig.savefig(F / "retrieval_protocols.png")
     plt.close(fig)
 
@@ -122,12 +142,12 @@ def main() -> None:
         lat = json.loads(lat_path.read_text())
         st = lat["server_stage_ms"]
         stages = ["retrieval", "features", "ranking"]
-        fig, ax = plt.subplots(figsize=(6.4, 2.2))
+        fig, ax = plt.subplots(figsize=(6.4, 1.6))
         left = 0.0
         colors = [BLUE, ORANGE, AQUA]
         for s_, c in zip(stages, colors):
             v = st[s_]["p50"]
-            ax.barh([0], [v], left=left, color=c, height=0.5, label=f"{s_} {v:.1f} ms", edgecolor="white", linewidth=2)
+            ax.barh([0], [v], left=left, color=c, height=0.6, label=f"{s_} {v:.1f} ms", edgecolor="white", linewidth=2)
             left += v
         cl = lat["client_latency_ms"]
         ax.set_yticks([])
@@ -136,10 +156,45 @@ def main() -> None:
                      f"({lat['requests']} requests, 1 client)", loc="left", color=INK, fontsize=10)
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         ax.set_axisbelow(True)
-        ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.45), fontsize=8)
+        ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.6), fontsize=8)
         fig.savefig(F / "serving_latency.png")
         plt.close(fig)
+    # Headline numbers (every figure quoted in README/RESULTS.md comes from this file)
+    big = pd.read_parquet("data/processed/big.parquet", columns=["video_id", "period", "watch_ratio"])
+    h, te = big[big.period == 0], big[big.period == 2]
+    hc, tc = h.video_id.value_counts(), te.video_id.value_counts()
+    r = ret.set_index(["col", "model"])
+    k = rank.set_index(["col", "model"])
+    lg_lift = k.loc[("logged", "lgbm_regression"), "ndcg@10"] / k.loc[("logged", "popularity"), "ndcg@10"] - 1
+    fi_lift = (k.loc[("full_info_two_stage", "lgbm_regression"), "ndcg@10"]
+               / k.loc[("full_info_two_stage", "popularity"), "ndcg@10"] - 1)
+    lat = json.loads(lat_path.read_text()) if lat_path.exists() else {}
+    head = {
+        "item_churn": {
+            "test_views_on_items_unseen_in_history": round(float(1 - te.video_id.isin(hc.index).mean()), 4),
+            "test_views_on_history_top100_items": round(float(te.video_id.isin(hc.index[:100]).mean()), 4),
+            "history_views_on_history_top100_items": round(float(h.video_id.isin(hc.index[:100]).mean()), 4),
+            "spearman_item_views_history_vs_test": round(float(pd.concat([hc, tc], axis=1).fillna(0)
+                                                                 .corr(method="spearman").iloc[0, 1]), 3),
+        },
+        "like_rate": {"logged_test": round(split["test_like_rate"], 4), "full_info": round(split["small_like_rate"], 4)},
+        "retrieval_recall@100": {f"{c}/{m}": round(float(v), 4) for (c, m), v in r["trecall@100"].items()},
+        "retrieval_kendall_tau_logged_vs_full": float(summ.loc[0, "kendall_tau"]),
+        "retrieval_item_knn_over_two_tower_full_info": round(float(r.loc[("full_info", "item_knn"), "trecall@100"]
+                                                                   / r.loc[("full_info", "two_tower"), "trecall@100"] - 1), 4),
+        "ranking_ndcg@10": {f"{c}/{m}": round(float(v), 4) for (c, m), v in k["ndcg@10"].items()},
+        "ranking_lgbm_lift_over_popularity_logged": round(float(lg_lift), 4),
+        "ranking_lgbm_lift_over_popularity_full_info": round(float(fi_lift), 4),
+        "ranking_lift_overstatement_factor": round(float(lg_lift / fi_lift), 1),
+        "two_stage_full_info_like_rate@10": round(float(k.loc[("full_info_two_stage", "lgbm_regression"), "like_rate@10"]), 4),
+        "two_stage_full_info_like_rate@10_popularity": round(float(k.loc[("full_info_two_stage", "popularity"), "like_rate@10"]), 4),
+        "serving_p50_ms": lat.get("client_latency_ms", {}).get("p50"),
+        "serving_p95_ms": lat.get("client_latency_ms", {}).get("p95"),
+    }
+    with open(R / "headline.json", "w") as f:
+        json.dump(head, f, indent=2)
     print(summ.to_string(index=False))
+    print(json.dumps(head, indent=2))
 
 
 if __name__ == "__main__":
