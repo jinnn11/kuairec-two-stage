@@ -1,0 +1,41 @@
+{
+  "pipeline": "union",
+  "requests": 1000,
+  "warmup": 50,
+  "concurrency": 1,
+  "k": 10,
+  "candidates": 400,
+  "machine": "Apple M3 Pro (Darwin 25.6.0), CPU only",
+  "client_latency_ms": {
+    "p50": 6.03,
+    "p95": 7.96,
+    "p99": 11.15,
+    "mean": 6.33
+  },
+  "server_stage_ms": {
+    "retrieval": {
+      "p50": 0.45,
+      "p95": 0.64,
+      "p99": 0.9,
+      "mean": 0.47
+    },
+    "features": {
+      "p50": 1.66,
+      "p95": 2.4,
+      "p99": 3.75,
+      "mean": 1.83
+    },
+    "ranking": {
+      "p50": 3.13,
+      "p95": 3.85,
+      "p99": 4.76,
+      "mean": 3.19
+    },
+    "total": {
+      "p50": 5.26,
+      "p95": 6.91,
+      "p99": 9.6,
+      "mean": 5.49
+    }
+  }
+}

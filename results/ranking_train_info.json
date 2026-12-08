@@ -2,10 +2,10 @@
   "train_rows": 989622,
   "val_rows": 109846,
   "train_users": 6383,
-  "regression_best_iter": 160,
-  "lambdarank_best_iter": 99,
-  "regression_fit_seconds": 9.5,
-  "lambdarank_fit_seconds": 14.8,
+  "regression_best_iter": 182,
+  "lambdarank_best_iter": 31,
+  "regression_fit_seconds": 7.1,
+  "lambdarank_fit_seconds": 4.7,
   "n_features": 57,
   "candidate_retriever": "two_tower"
 }

@@ -12,6 +12,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.ticker  # noqa: E402
 import matplotlib.pyplot as plt
 import pandas as pd
 from scipy.stats import kendalltau
@@ -43,17 +44,29 @@ def compare(df: pd.DataFrame, a: str, b: str, metric: str, baseline: str, stage:
     return t.sort_values(b, ascending=False), summary
 
 
-def bar_pair(ax, labels, a_vals, b_vals, a_name, b_name, title, xlabel):
+def err(vals, cis):
+    import numpy as np
+
+    vals, cis = np.asarray(vals), np.asarray(cis)
+    return np.vstack([vals - cis[:, 0], cis[:, 1] - vals])
+
+
+def bar_pair(ax, labels, a_vals, b_vals, a_name, b_name, title, xlabel, a_ci=None, b_ci=None):
     import numpy as np
 
     y = np.arange(len(labels))
     h = 0.36
-    ax.barh(y - h / 2 - 0.01, a_vals, height=h, color=BLUE, label=a_name)
-    ax.barh(y + h / 2 + 0.01, b_vals, height=h, color=ORANGE, label=b_name)
-    for yy, v in zip(y, a_vals):
-        ax.text(v, yy - h / 2, f" {v:.3f}", va="center", fontsize=8, color=INK)
-    for yy, v in zip(y, b_vals):
-        ax.text(v, yy + h / 2, f" {v:.3f}", va="center", fontsize=8, color=INK)
+    ek = dict(ecolor=INK2, elinewidth=1, capsize=2)
+    ax.barh(y - h / 2 - 0.01, a_vals, height=h, color=BLUE, label=a_name,
+            xerr=None if a_ci is None else err(a_vals, a_ci), error_kw=ek)
+    ax.barh(y + h / 2 + 0.01, b_vals, height=h, color=ORANGE, label=b_name,
+            xerr=None if b_ci is None else err(b_vals, b_ci), error_kw=ek)
+    a_top = a_vals if a_ci is None else [c[1] for c in a_ci]
+    b_top = b_vals if b_ci is None else [c[1] for c in b_ci]
+    for yy, v, t in zip(y, a_vals, a_top):
+        ax.text(t, yy - h / 2, f" {v:.3f}", va="center", fontsize=8, color=INK)
+    for yy, v, t in zip(y, b_vals, b_top):
+        ax.text(t, yy + h / 2, f" {v:.3f}", va="center", fontsize=8, color=INK)
     ax.set_yticks(y, labels)
     ax.invert_yaxis()
     ax.set_xlabel(xlabel)
@@ -64,14 +77,16 @@ def bar_pair(ax, labels, a_vals, b_vals, a_name, b_name, title, xlabel):
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.45, -0.2), ncol=1, fontsize=8)
 
 
-def panels(ax, labels, vals, color, title, xlabel):
+def panels(ax, labels, vals, color, title, xlabel, cis=None):
     import numpy as np
 
     y = np.arange(len(labels))
-    ax.barh(y, vals, height=0.6, color=color)
+    ax.barh(y, vals, height=0.6, color=color, xerr=None if cis is None else err(vals, cis),
+            error_kw=dict(ecolor=INK2, elinewidth=1, capsize=2))
     best = int(np.argmax(vals))
-    for yy, v in zip(y, vals):
-        ax.text(v, yy, f" {v:.3f}" + ("  best" if yy == best else ""), va="center", fontsize=8, color=INK)
+    tops = vals if cis is None else [c[1] for c in cis]
+    for yy, v, t in zip(y, vals, tops):
+        ax.text(t, yy, f" {v:.3f}" + ("  best" if yy == best else ""), va="center", fontsize=8, color=INK)
     ax.set_yticks(y, labels)
     ax.invert_yaxis()
     ax.set_xlabel(xlabel, fontsize=9)
@@ -112,63 +127,74 @@ def main() -> None:
         cols = [c for c in rank.columns if c not in ("n_users", "rows")]
         f.write("## Ranking metrics (all eval sets)\n\n" + rank[cols].round(4).to_markdown(index=False) + "\n")
 
-    # Figure 1: retrieval, truncated recall@100 by protocol
+    boot = json.loads((R / "bootstrap_ci.json").read_text())
+    sel = json.loads((R / "selection.json").read_text())
+    seeds = pd.read_csv(R / "two_tower_seeds.csv")
+    lat = json.loads((R / "serving_latency.json").read_text())
+    latu = json.loads((R / "serving_latency_union.json").read_text())
+    br = boot["retrieval_recall@100"]
+
+    # Figure 1: retrieval Recall@100 by protocol, 95% bootstrap CIs
     order = [m for m in ["two_tower", "two_tower_no_logq", "item_knn", "popularity", "random"] if m in set(ret.model)]
-    p = ret.pivot(index="model", columns="col", values="trecall@100").loc[order]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.0, 3.0), sharey=True)
     labels = [RET_LABEL[m] for m in order]
-    panels(a1, labels, p["logged"].to_numpy(), BLUE,
-           f"Logged test: {split['rows_per_period']['2']:,} held-out views", "Recall@100")
-    panels(a2, labels, p["full_info"].to_numpy(), ORANGE,
-           f"Full information: {split['small_pairs']:,} observed pairs", "Recall@100")
+    for ax, proto, color, title in [
+            (a1, "logged", BLUE, f"Logged test: {split['rows_per_period']['2']:,} held-out views"),
+            (a2, "full_info", ORANGE, f"Full information: {split['small_pairs']:,} observed pairs")]:
+        panels(ax, labels, [br[proto][m]["mean"] for m in order], color, title, "Recall@100 (95% CI)",
+               [br[proto][m]["ci95"] for m in order])
     fig.suptitle("Retrieval: the same five models, ranked by two test sets", x=0.02, ha="left", color=INK, fontsize=11)
     fig.tight_layout()
     fig.savefig(F / "retrieval_protocols.png")
     plt.close(fig)
 
-    # Figure 2: ranking NDCG@10
+    # Figure 2: ranking NDCG@10 with CIs
     order = [m for m in ["lgbm_lambdarank", "lgbm_regression", "two_tower", "popularity", "random"] if m in set(rank.model)]
-    p = rank.pivot(index="model", columns="col", values="ndcg@10").loc[order]
+    bl, bf = boot["ndcg@10_logged"], boot["ndcg@10_full_info_two_stage"]
     fig, ax = plt.subplots(figsize=(6.4, 3.4))
-    bar_pair(ax, [RANK_LABEL[m] for m in order], p["logged"], p["full_info_two_stage"],
+    bar_pair(ax, [RANK_LABEL[m] for m in order], [bl[m]["mean"] for m in order], [bf[m]["mean"] for m in order],
              "Logged: re-rank the user's logged test views", "Full information: re-rank 200 retrieved candidates",
-             "Ranking: NDCG@10 on watch ratio", "NDCG@10 (gain = watch ratio, capped at 5)")
+             "Ranking: NDCG@10 on watch ratio", "NDCG@10 (gain = watch ratio, capped at 5; 95% CI)",
+             [bl[m]["ci95"] for m in order], [bf[m]["ci95"] for m in order])
     fig.savefig(F / "ranking_protocols.png")
     plt.close(fig)
 
-    # Figure 3: serving latency by stage
-    lat_path = R / "serving_latency.json"
-    if lat_path.exists():
-        lat = json.loads(lat_path.read_text())
-        st = lat["server_stage_ms"]
-        stages = ["retrieval", "features", "ranking"]
-        fig, ax = plt.subplots(figsize=(6.4, 1.6))
-        left = 0.0
-        colors = [BLUE, ORANGE, AQUA]
-        for s_, c in zip(stages, colors):
-            v = st[s_]["p50"]
-            ax.barh([0], [v], left=left, color=c, height=0.6, label=f"{s_} {v:.1f} ms", edgecolor="white", linewidth=2)
-            left += v
-        cl = lat["client_latency_ms"]
-        ax.set_yticks([])
-        ax.set_xlabel("Median server time per request (ms)")
-        ax.set_title(f"Serving: p50 {cl['p50']:.1f} ms, p95 {cl['p95']:.1f} ms end to end "
-                     f"({lat['requests']} requests, 1 client)", loc="left", color=INK, fontsize=10)
-        ax.grid(axis="x", color=GRID, linewidth=0.8)
-        ax.set_axisbelow(True)
-        ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.6), fontsize=8)
-        fig.savefig(F / "serving_latency.png")
-        plt.close(fig)
+    # Figure 3: end-to-end like rate on held-out fully observed users, per selection rule
+    t = sel["test_like_rate@10"]
+    fp = sel["full_info_pick_on_validation"]
+    rows3 = [("Base rate (all videos)", t["base_rate"]),
+             ("Two-tower 200 + popularity ranking", t["two_tower_candidates_popularity_ranked"]),
+             ("Logged-eval pick: two-tower 200 + LightGBM", t["logged_pick"]),
+             (f"Full-info pick: kNN∪two-tower {fp['n_candidates']} + LightGBM", t["full_info_pick"])]
+    fig, ax = plt.subplots(figsize=(6.4, 2.6))
+    import numpy as np
+    y = np.arange(len(rows3))
+    vals = [r[1]["mean"] for r in rows3]
+    cis = [r[1]["ci95"] for r in rows3]
+    ax.barh(y, vals, height=0.6, color=[INK2, INK2, BLUE, ORANGE], xerr=err(vals, cis),
+            error_kw=dict(ecolor=INK, elinewidth=1, capsize=2))
+    for yy, v, c in zip(y, vals, cis):
+        ax.text(c[1], yy, f" {v:.1%}", va="center", fontsize=8, color=INK)
+    ax.set_yticks(y, [r[0] for r in rows3])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 0.8)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    g = sel["gain_full_info_pick_minus_logged_pick"]
+    ax.set_title(f"Top-10 like rate on {sel['n_test_users']} held-out users: +{g['points'] * 100:.1f} pts "
+                 f"(95% CI {g['ci95'][0] * 100:.1f}–{g['ci95'][1] * 100:.1f})", loc="left", color=INK, fontsize=10)
+    ax.set_xlabel("Share of top-10 videos the user liked (watch ratio > 2), 95% CI")
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    fig.savefig(F / "pipeline_selection.png")
+    plt.close(fig)
+    (F / "serving_latency.png").unlink(missing_ok=True)
+
     # Headline numbers (every figure quoted in README/RESULTS.md comes from this file)
     big = pd.read_parquet("data/processed/big.parquet", columns=["video_id", "period", "watch_ratio"])
     h, te = big[big.period == 0], big[big.period == 2]
     hc, tc = h.video_id.value_counts(), te.video_id.value_counts()
-    r = ret.set_index(["col", "model"])
-    k = rank.set_index(["col", "model"])
-    lg_lift = k.loc[("logged", "lgbm_regression"), "ndcg@10"] / k.loc[("logged", "popularity"), "ndcg@10"] - 1
-    fi_lift = (k.loc[("full_info_two_stage", "lgbm_regression"), "ndcg@10"]
-               / k.loc[("full_info_two_stage", "popularity"), "ndcg@10"] - 1)
-    lat = json.loads(lat_path.read_text()) if lat_path.exists() else {}
+    tt_seeds = seeds[seeds.model == "two_tower"]
+    knn_s = seeds[seeds.model == "item_knn"].set_index("protocol")["recall@100"]
     head = {
         "item_churn": {
             "test_views_on_items_unseen_in_history": round(float(1 - te.video_id.isin(hc.index).mean()), 4),
@@ -178,18 +204,34 @@ def main() -> None:
                                                                  .corr(method="spearman").iloc[0, 1]), 3),
         },
         "like_rate": {"logged_test": round(split["test_like_rate"], 4), "full_info": round(split["small_like_rate"], 4)},
-        "retrieval_recall@100": {f"{c}/{m}": round(float(v), 4) for (c, m), v in r["trecall@100"].items()},
+        "retrieval_recall@100_ci95": {p: {m: v for m, v in br[p].items()} for p in br},
         "retrieval_kendall_tau_logged_vs_full": float(summ.loc[0, "kendall_tau"]),
-        "retrieval_item_knn_over_two_tower_full_info": round(float(r.loc[("full_info", "item_knn"), "trecall@100"]
-                                                                   / r.loc[("full_info", "two_tower"), "trecall@100"] - 1), 4),
-        "ranking_ndcg@10": {f"{c}/{m}": round(float(v), 4) for (c, m), v in k["ndcg@10"].items()},
-        "ranking_lgbm_lift_over_popularity_logged": round(float(lg_lift), 4),
-        "ranking_lgbm_lift_over_popularity_full_info": round(float(fi_lift), 4),
-        "ranking_lift_overstatement_factor": round(float(lg_lift / fi_lift), 1),
-        "two_stage_full_info_like_rate@10": round(float(k.loc[("full_info_two_stage", "lgbm_regression"), "like_rate@10"]), 4),
-        "two_stage_full_info_like_rate@10_popularity": round(float(k.loc[("full_info_two_stage", "popularity"), "like_rate@10"]), 4),
-        "serving_p50_ms": lat.get("client_latency_ms", {}).get("p50"),
-        "serving_p95_ms": lat.get("client_latency_ms", {}).get("p95"),
+        "retrieval_item_knn_over_two_tower_full_info": boot["full_info_item_knn_over_two_tower"],
+        "retrieval_rank_flip_share_of_bootstrap_resamples": boot["share_of_resamples_with_rank_flip"],
+        "two_tower_seeds": {
+            "seeds": tt_seeds.seed.unique().tolist(),
+            "logged_recall@100_range": [float(tt_seeds[tt_seeds.protocol == "logged"]["recall@100"].min()),
+                                        float(tt_seeds[tt_seeds.protocol == "logged"]["recall@100"].max())],
+            "full_info_recall@100_range": [float(tt_seeds[tt_seeds.protocol == "full_info"]["recall@100"].min()),
+                                           float(tt_seeds[tt_seeds.protocol == "full_info"]["recall@100"].max())],
+            "item_knn_logged": float(knn_s["logged"]), "item_knn_full_info": float(knn_s["full_info"]),
+            "flip_holds_for_all_seeds": bool(
+                (tt_seeds[tt_seeds.protocol == "logged"]["recall@100"] > knn_s["logged"]).all()
+                and (tt_seeds[tt_seeds.protocol == "full_info"]["recall@100"] < knn_s["full_info"]).all()),
+        },
+        "ranking_ndcg@10_logged": boot["ndcg@10_logged"],
+        "ranking_ndcg@10_full_info_two_stage": boot["ndcg@10_full_info_two_stage"],
+        "ranking_lgbm_lift_over_popularity_logged": boot["lgbm_lift_over_popularity_logged"],
+        "ranking_lgbm_lift_over_popularity_full_info": boot["lgbm_lift_over_popularity_full_info_two_stage"],
+        "ranking_lift_overstatement_factor": boot["lift_ratio_logged_over_full_info"],
+        "two_stage_full_info_like_rate@10": boot["two_stage_like_rate@10"],
+        "selection_test_half": {"logged_pick": sel["logged_eval_pick"], "full_info_pick": fp,
+                                "like_rate@10": t, "gain_points": sel["gain_full_info_pick_minus_logged_pick"],
+                                "relative_gain": sel["relative_gain"], "n_test_users": sel["n_test_users"]},
+        "serving_p50_ms": lat["client_latency_ms"]["p50"],
+        "serving_p95_ms": lat["client_latency_ms"]["p95"],
+        "serving_union_p50_ms": latu["client_latency_ms"]["p50"],
+        "serving_union_p95_ms": latu["client_latency_ms"]["p95"],
     }
     with open(R / "headline.json", "w") as f:
         json.dump(head, f, indent=2)

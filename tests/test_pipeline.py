@@ -87,8 +87,8 @@ def test_ranking_and_serving(cfg):
 
     from k2s.serve import create_app
 
-    client = TestClient(create_app(cfg))
-    r = client.get("/recommend/3", params={"k": 5})
+    client = TestClient(create_app(cfg, pipeline="union"))
+    r = client.get("/recommend/3", params={"k": 5, "n_candidates": 10})
     assert r.status_code == 200
     body = r.json()
     assert len(body["items"]) == 5 and "timings_ms" in body

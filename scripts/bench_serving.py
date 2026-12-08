@@ -2,11 +2,13 @@
 
 Sequential requests (one client, no concurrency) against random users; reports
 client-side p50/p95/p99 and the server's per-stage timings. Output:
-results/serving_latency.json
+results/serving_latency.json (or results/serving_latency_union.json with `--pipeline union`)
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -21,8 +23,12 @@ N_WARMUP, N_REQUESTS = 50, 1000
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pipeline", default="two_tower", choices=["two_tower", "union"])
+    pipeline = ap.parse_args().pipeline
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "k2s.serve:create_app", "--factory",
-                             "--port", str(PORT), "--log-level", "warning"])
+                             "--port", str(PORT), "--log-level", "warning"],
+                            env={**os.environ, "K2S_PIPELINE": pipeline})
     url = f"http://127.0.0.1:{PORT}"
     try:
         for _ in range(120):
@@ -56,12 +62,14 @@ def main() -> None:
     st = pd.DataFrame(stages)
     chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
     out = {
-        "requests": N_REQUESTS, "warmup": N_WARMUP, "concurrency": 1, "k": 10, "candidates": 200,
+        "pipeline": pipeline, "requests": N_REQUESTS, "warmup": N_WARMUP, "concurrency": 1, "k": 10,
+        "candidates": 400 if pipeline == "union" else 200,
         "machine": f"{chip or platform.processor()} ({platform.system()} {platform.release()}), CPU only",
         "client_latency_ms": pct(client_ms),
         "server_stage_ms": {c: pct(st[c]) for c in st.columns},
     }
-    with open("results/serving_latency.json", "w") as f:
+    name = "serving_latency.json" if pipeline == "two_tower" else "serving_latency_union.json"
+    with open(f"results/{name}", "w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
 

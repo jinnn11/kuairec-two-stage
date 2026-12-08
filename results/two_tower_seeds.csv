@@ -1,0 +1,9 @@
+protocol,model,seed,recall@100
+logged,item_knn,-1,0.0108
+full_info,item_knn,-1,0.3585
+logged,two_tower,7,0.0141
+full_info,two_tower,7,0.2621
+logged,two_tower,8,0.0133
+full_info,two_tower,8,0.258
+logged,two_tower,9,0.0138
+full_info,two_tower,9,0.2591

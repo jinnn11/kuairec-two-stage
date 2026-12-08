@@ -69,9 +69,10 @@ def bootstrap(cfg: Config) -> dict:
     # ranking: LightGBM (regression) NDCG@10 gain over popularity, each protocol, and their ratio
     lifts, points = {}, {}
     for es in ["logged", "full_info_two_stage"]:
-        W = wide(rank[rank.eval_set == es], "model", "ndcg@10")[["lgbm_regression", "popularity"]]
+        W = wide(rank[rank.eval_set == es], "model", "ndcg@10")
         B = boot_means(W.to_numpy(), rng)
-        lifts[es] = B[:, 0] / B[:, 1] - 1
+        j_l, j_p = list(W.columns).index("lgbm_regression"), list(W.columns).index("popularity")
+        lifts[es] = B[:, j_l] / B[:, j_p] - 1
         points[es] = float(W.lgbm_regression.mean() / W.popularity.mean() - 1)
         out[f"ndcg@10_{es}"] = {c: {"mean": round(float(W[c].mean()), 4), "ci95": ci(B[:, j])}
                                 for j, c in enumerate(W.columns)}
