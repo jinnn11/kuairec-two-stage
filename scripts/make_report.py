@@ -23,7 +23,8 @@ plt.rcParams.update({"font.size": 10, "axes.edgecolor": INK2, "axes.labelcolor":
                      "ytick.color": INK2, "axes.spines.top": False, "axes.spines.right": False,
                      "figure.dpi": 150, "savefig.bbox": "tight"})
 
-RET_LABEL = {"random": "Random", "popularity": "Popularity", "item_knn": "Item-kNN", "two_tower": "Two-tower"}
+RET_LABEL = {"random": "Random", "popularity": "Popularity", "item_knn": "Item-kNN", "two_tower": "Two-tower (log-Q)",
+             "two_tower_no_logq": "Two-tower (no log-Q)"}
 RANK_LABEL = {"random": "Random", "popularity": "Popularity", "two_tower": "Two-tower score",
               "lgbm_regression": "LightGBM regression", "lgbm_lambdarank": "LightGBM LambdaRank"}
 
@@ -95,7 +96,7 @@ def main() -> None:
         f.write("## Ranking metrics (all eval sets)\n\n" + rank[cols].round(4).to_markdown(index=False) + "\n")
 
     # Figure 1: retrieval, truncated recall@100 by protocol
-    order = [m for m in ["two_tower", "item_knn", "popularity", "random"] if m in set(ret.model)]
+    order = [m for m in ["two_tower", "two_tower_no_logq", "item_knn", "popularity", "random"] if m in set(ret.model)]
     p = ret.pivot(index="model", columns="col", values="trecall@100").loc[order]
     fig, ax = plt.subplots(figsize=(6.4, 3.2))
     bar_pair(ax, [RET_LABEL[m] for m in order], p["logged"], p["full_info"],

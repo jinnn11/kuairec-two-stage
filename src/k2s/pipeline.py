@@ -42,7 +42,8 @@ def relevant_lists(df: pd.DataFrame, users: np.ndarray, thr: float) -> list[np.n
 
 
 # ----------------------------------------------------------------------------- retrieval
-def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity", "item_knn", "two_tower")) -> pd.DataFrame:
+def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity", "item_knn", "two_tower",
+                                                         "two_tower_no_logq")) -> pd.DataFrame:
     cfg.ensure_dirs()
     big, small = load_processed(cfg)
     n_users, n_items = sizes(big, small)
@@ -64,26 +65,32 @@ def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity"
             np.save(cfg.artifact_dir / "popularity.npy", m.item_score)
         elif name == "item_knn":
             m = ItemKNN(n_users, n_items, cfg.knn_neighbors).fit(positives)
-        elif name == "two_tower":
+        elif name in ("two_tower", "two_tower_no_logq"):
             from .two_tower import TwoTower
             m = TwoTower(fb.u_mat.to_numpy(), fb.i_mat.drop(columns=["i_author_id", "i_tag_id"]).to_numpy(),
-                         fb.items["i_first_tag"].to_numpy(), cfg.tt_dim, cfg.tt_temperature, cfg.seed)
+                         fb.items["i_first_tag"].to_numpy(), cfg.tt_dim, cfg.tt_temperature, cfg.seed,
+                         logq=(name == "two_tower"))
             m.fit(positives, cfg.tt_epochs, cfg.tt_batch, cfg.tt_lr)
-            np.savez(cfg.artifact_dir / "two_tower.npz", user_emb=m.user_emb, item_emb=m.item_emb)
-            train_info["two_tower_epochs"] = m.log
+            np.savez(cfg.artifact_dir / f"{name}.npz", user_emb=m.user_emb, item_emb=m.item_emb)
+            train_info[f"{name}_epochs"] = m.log
         else:
             raise ValueError(name)
         train_info[f"{name}_fit_seconds"] = round(time.time() - t0, 2)
         fitted[name] = m
 
     seen = seen_lists(big[big.period != TEST], n_users)
+    # Logged protocols also skip the small-matrix pairs: they were removed from the big matrix,
+    # so they can never be logged test positives and would be scored as misses.
+    seen_logged = seen_lists(pd.concat([big.loc[big.period != TEST, ["user_id", "video_id"]],
+                                        small[["user_id", "video_id"]]]), n_users)
     kmax = max(cfg.ks)
     test = big[big.period == TEST]
     small_users = np.sort(small.user_id.unique())
     protocols = {
-        "logged": dict(df=test, pool=np.sort(big.video_id.unique())),
-        "logged_small_users": dict(df=test[test.user_id.isin(small_users)], pool=np.sort(big.video_id.unique())),
-        "full_info": dict(df=small, pool=np.sort(small.video_id.unique())),
+        "logged": dict(df=test, pool=np.sort(big.video_id.unique()), seen=seen_logged),
+        "logged_small_users": dict(df=test[test.user_id.isin(small_users)], pool=np.sort(big.video_id.unique()),
+                                   seen=seen_logged),
+        "full_info": dict(df=small, pool=np.sort(small.video_id.unique()), seen=seen),
     }
     rows, small_topk = [], {}
     for proto, p in protocols.items():
@@ -95,7 +102,7 @@ def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity"
         users, rel = users[keep], [r for r, k in zip(rel, keep) if k]
         for name, m in fitted.items():
             t0 = time.time()
-            top = topk(m, users, p["pool"], kmax, seen)
+            top = topk(m, users, p["pool"], kmax, p["seen"])
             res = recall_at_k(top, rel, cfg.ks)
             res.update({f"coverage@{k}": coverage_at_k(top, k, len(p["pool"])) for k in cfg.ks})
             res.update(protocol=proto, model=name, pool_size=len(p["pool"]), seconds=round(time.time() - t0, 2))

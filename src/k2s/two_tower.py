@@ -50,7 +50,7 @@ class TwoTower:
     name = "two_tower"
 
     def __init__(self, user_feats: np.ndarray, item_feats: np.ndarray, item_tags: np.ndarray, dim: int = 64,
-                 temperature: float = 0.05, seed: int = 7):
+                 temperature: float = 0.05, seed: int = 7, logq: bool = True):
         torch.manual_seed(seed)
         np.random.seed(seed)
         self.dev = device()
@@ -63,6 +63,7 @@ class TwoTower:
         self.user_tower = Tower(self.n_users, self.uf.shape[1], dim).to(self.dev)
         self.item_tower = Tower(self.n_items, self.itf.shape[1], dim, n_tags=int(tags.max()) + 1).to(self.dev)
         self.temperature = temperature
+        self.logq_correction = logq
         self.log = []
 
     def _users(self, u):
@@ -77,6 +78,8 @@ class TwoTower:
         i = torch.tensor(positives.video_id.to_numpy(), dtype=torch.long)
         freq = np.bincount(positives.video_id.to_numpy(), minlength=self.n_items).astype(np.float64) + 1.0
         logq = torch.tensor(np.log(freq / freq.sum()), dtype=torch.float32, device=self.dev)
+        if not self.logq_correction:
+            logq = torch.zeros_like(logq)
         params = list(self.user_tower.parameters()) + list(self.item_tower.parameters())
         opt = torch.optim.Adam(params, lr=lr)
         n = len(u)
