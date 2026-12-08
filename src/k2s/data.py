@@ -26,17 +26,22 @@ def pair_key(users, items) -> np.ndarray:
     return np.asarray(users, dtype=np.int64) * 1_000_000 + np.asarray(items, dtype=np.int64)
 
 
-def read_matrix(path: Path) -> pd.DataFrame:
+def read_matrix(path: Path, need_time: bool) -> tuple[pd.DataFrame, dict]:
+    """need_time: drop rows without a timestamp (the big matrix is split by time).
+    The small matrix keeps them: its labels are what matter; context features go NaN."""
     df = pd.read_csv(path, usecols=INTERACTION_COLS, dtype=DTYPES)
-    return df.dropna(subset=["timestamp", "watch_ratio"]).reset_index(drop=True)
+    info = {"rows_raw": int(len(df)), "rows_missing_timestamp": int(df.timestamp.isna().sum()),
+            "rows_missing_watch_ratio": int(df.watch_ratio.isna().sum())}
+    df = df.dropna(subset=["timestamp", "watch_ratio"] if need_time else ["watch_ratio"])
+    return df.reset_index(drop=True), info
 
 
 def prepare(cfg: Config) -> dict:
     """Build processed parquet files and return split statistics."""
     cfg.ensure_dirs()
-    big = read_matrix(cfg.raw_dir / "big_matrix.csv")
-    small = read_matrix(cfg.raw_dir / "small_matrix.csv")
-    stats: dict = {"big_rows_raw": int(len(big)), "small_rows_raw": int(len(small))}
+    big, big_info = read_matrix(cfg.raw_dir / "big_matrix.csv", need_time=True)
+    small, small_info = read_matrix(cfg.raw_dir / "small_matrix.csv", need_time=False)
+    stats: dict = {"big_csv": big_info, "small_csv": small_info}
 
     # Small matrix: one label per pair (mean watch ratio, first timestamp).
     small = (

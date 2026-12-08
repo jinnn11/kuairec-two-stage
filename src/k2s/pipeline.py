@@ -197,7 +197,8 @@ def run_ranking(cfg: Config, retriever_for_candidates: str = "two_tower") -> pd.
     def attach_small(c: pd.DataFrame) -> pd.DataFrame:
         lab = small_idx.reindex(pd.MultiIndex.from_frame(c[["user_id", "video_id"]]))
         c = c.assign(watch_ratio=lab.watch_ratio.to_numpy(), timestamp=lab.timestamp.to_numpy())
-        return c.dropna().sort_values("user_id", kind="stable").reset_index(drop=True)  # ~0.4% blocked pairs
+        c = c.dropna(subset=["watch_ratio"])  # ~0.4% of small-matrix pairs are blocked (unobserved)
+        return c.sort_values("user_id", kind="stable").reset_index(drop=True)
 
     eval_sets = {
         "logged": test,
