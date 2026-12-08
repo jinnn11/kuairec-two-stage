@@ -94,11 +94,11 @@ class TwoTower:
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
-                total += float(loss)
+                total += loss.detach()
                 steps += 1
-            self.log.append({"epoch": ep + 1, "loss": total / steps, "seconds": time.time() - t0})
+            self.log.append({"epoch": ep + 1, "loss": float(total) / steps, "seconds": time.time() - t0})
             if verbose:
-                print(f"two-tower epoch {ep + 1}: loss {total / steps:.4f} ({time.time() - t0:.1f}s)", flush=True)
+                print(f"two-tower epoch {ep + 1}: loss {float(total) / steps:.4f} ({time.time() - t0:.1f}s)", flush=True)
         self.export()
         return self
 
