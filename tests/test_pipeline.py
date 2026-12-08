@@ -92,3 +92,16 @@ def test_ranking_and_serving(cfg):
     assert r.status_code == 200
     body = r.json()
     assert len(body["items"]) == 5 and "timings_ms" in body
+
+
+@pytest.mark.skipif(not (HAS_TORCH and HAS_LGB), reason="needs torch + lightgbm")
+def test_analysis(cfg):
+    from k2s.analysis import bootstrap, interleave, selection
+
+    assert list(interleave(np.array([1, 2, 3]), np.array([2, 4, 5]), 4)) == [1, 2, 4, 3]
+    b = bootstrap(cfg)
+    lo, hi = b["two_stage_like_rate@10"]["lgbm_regression"]["ci95"]
+    assert lo <= b["two_stage_like_rate@10"]["lgbm_regression"]["mean"] <= hi
+    s = selection(cfg, ns=(5, 10))
+    assert s["n_validation_users"] > 0 and s["grid_size"] == 4 * 2 * 2
+    assert s["logged_eval_pick"]["retriever"] == "two_tower"

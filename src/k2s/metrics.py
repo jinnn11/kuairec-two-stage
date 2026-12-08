@@ -28,6 +28,12 @@ def recall_at_k(topk: np.ndarray, relevant: list[np.ndarray], ks) -> dict:
     return out
 
 
+def trecall_per_user(topk: np.ndarray, relevant: list[np.ndarray], k: int) -> np.ndarray:
+    """Per-user truncated recall@k (hits / min(k, |rel|)); users must have >=1 relevant item."""
+    hits = np.array([np.isin(topk[u, :k], r).sum() for u, r in enumerate(relevant)], dtype=float)
+    return hits / np.minimum(k, np.array([len(r) for r in relevant], dtype=float))
+
+
 def coverage_at_k(topk: np.ndarray, k: int, pool_size: int) -> float:
     return float(len(np.unique(topk[:, :k])) / pool_size)
 
@@ -39,6 +45,13 @@ def dcg(gains_sorted: np.ndarray, k: int) -> float:
 
 def ndcg_groups(scores: np.ndarray, gains: np.ndarray, group: np.ndarray, k: int,
                 weights: np.ndarray | None = None) -> float:
+    v = ndcg_per_group(scores, gains, group, k, weights)
+    v = v[np.isfinite(v)]
+    return float(np.mean(v)) if len(v) else float("nan")
+
+
+def ndcg_per_group(scores: np.ndarray, gains: np.ndarray, group: np.ndarray, k: int,
+                   weights: np.ndarray | None = None) -> np.ndarray:
     """Mean NDCG@k over groups (users). Rows of one group must be contiguous.
 
     weights (optional): per-row importance weights applied to the gains (used for
@@ -51,14 +64,20 @@ def ndcg_groups(scores: np.ndarray, gains: np.ndarray, group: np.ndarray, k: int
         gg = g[s:e]
         ideal = dcg(np.sort(gg)[::-1], k)
         if ideal <= 0:
+            vals.append(np.nan)
             continue
         order = np.argsort(-scores[s:e], kind="stable")
         vals.append(dcg(gg[order], k) / ideal)
-    return float(np.mean(vals)) if vals else float("nan")
+    return np.asarray(vals, dtype=float)
 
 
 def topk_mean_gain(scores: np.ndarray, labels: np.ndarray, group: np.ndarray, k: int, like_threshold: float) -> dict:
     """Mean watch ratio and like rate of the top-k items per group (what the user would see)."""
+    wr, like = topk_per_group(scores, labels, group, k, like_threshold)
+    return {f"mean_watch_ratio@{k}": float(np.mean(wr)), f"like_rate@{k}": float(np.mean(like))}
+
+
+def topk_per_group(scores, labels, group, k: int, like_threshold: float) -> tuple[np.ndarray, np.ndarray]:
     bounds = np.flatnonzero(np.r_[True, group[1:] != group[:-1], True])
     wr, like = [], []
     for s, e in zip(bounds[:-1], bounds[1:]):
@@ -66,4 +85,4 @@ def topk_mean_gain(scores: np.ndarray, labels: np.ndarray, group: np.ndarray, k:
         lab = labels[s:e][order]
         wr.append(lab.mean())
         like.append((lab > like_threshold).mean())
-    return {f"mean_watch_ratio@{k}": float(np.mean(wr)), f"like_rate@{k}": float(np.mean(like))}
+    return np.asarray(wr), np.asarray(like)

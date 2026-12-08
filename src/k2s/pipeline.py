@@ -16,7 +16,8 @@ import pandas as pd
 from .config import Config
 from .data import HIST, RANK, TEST, load_processed
 from .features import FeatureBuilder
-from .metrics import coverage_at_k, ndcg_groups, recall_at_k, topk_mean_gain
+from .metrics import (coverage_at_k, ndcg_groups, ndcg_per_group, recall_at_k, topk_mean_gain, topk_per_group,
+                      trecall_per_user)
 from .retrieval import ItemKNN, Popularity, seen_lists, topk
 
 
@@ -39,6 +40,31 @@ def sizes(big: pd.DataFrame, small: pd.DataFrame) -> tuple[int, int]:
 def relevant_lists(df: pd.DataFrame, users: np.ndarray, thr: float) -> list[np.ndarray]:
     pos = df[df.watch_ratio > thr].groupby("user_id").video_id.apply(lambda s: s.to_numpy())
     return [pos.get(u, np.empty(0, dtype=np.int64)) for u in users]
+
+
+def retrieval_protocols(cfg: Config, big: pd.DataFrame, small: pd.DataFrame, n_users: int) -> tuple[dict, list]:
+    """Test users, relevant items, candidate pool and seen-item exclusions for each protocol."""
+    seen = seen_lists(big[big.period != TEST], n_users)
+    # Logged protocols also skip the small-matrix pairs: they were removed from the big matrix,
+    # so they can never be logged test positives and would be scored as misses.
+    seen_logged = seen_lists(pd.concat([big.loc[big.period != TEST, ["user_id", "video_id"]],
+                                        small[["user_id", "video_id"]]]), n_users)
+    test = big[big.period == TEST]
+    small_users = np.sort(small.user_id.unique())
+    protocols = {
+        "logged": dict(df=test, pool=np.sort(big.video_id.unique()), seen=seen_logged),
+        "logged_small_users": dict(df=test[test.user_id.isin(small_users)], pool=np.sort(big.video_id.unique()),
+                                   seen=seen_logged),
+        "full_info": dict(df=small, pool=np.sort(small.video_id.unique()), seen=seen),
+    }
+    for p in protocols.values():
+        users = np.sort(p["df"].user_id.unique())
+        rel = relevant_lists(p["df"], users, cfg.like_threshold)
+        # relevant = liked and not already seen before the test period
+        rel = [np.setdiff1d(r, seen[u]) for r, u in zip(rel, users)]
+        keep = np.array([len(r) > 0 for r in rel])
+        p["users"], p["rel"] = users[keep], [r for r, k in zip(rel, keep) if k]
+    return protocols, seen
 
 
 # ----------------------------------------------------------------------------- retrieval
@@ -78,28 +104,11 @@ def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity"
         train_info[f"{name}_fit_seconds"] = round(time.time() - t0, 2)
         fitted[name] = m
 
-    seen = seen_lists(big[big.period != TEST], n_users)
-    # Logged protocols also skip the small-matrix pairs: they were removed from the big matrix,
-    # so they can never be logged test positives and would be scored as misses.
-    seen_logged = seen_lists(pd.concat([big.loc[big.period != TEST, ["user_id", "video_id"]],
-                                        small[["user_id", "video_id"]]]), n_users)
+    protocols, seen = retrieval_protocols(cfg, big, small, n_users)
     kmax = max(cfg.ks)
-    test = big[big.period == TEST]
-    small_users = np.sort(small.user_id.unique())
-    protocols = {
-        "logged": dict(df=test, pool=np.sort(big.video_id.unique()), seen=seen_logged),
-        "logged_small_users": dict(df=test[test.user_id.isin(small_users)], pool=np.sort(big.video_id.unique()),
-                                   seen=seen_logged),
-        "full_info": dict(df=small, pool=np.sort(small.video_id.unique()), seen=seen),
-    }
-    rows, small_topk = [], {}
+    rows, small_topk, per_user = [], {}, []
     for proto, p in protocols.items():
-        users = np.sort(p["df"].user_id.unique())
-        rel = relevant_lists(p["df"], users, cfg.like_threshold)
-        # relevant = liked and not already seen before the test period
-        rel = [np.setdiff1d(r, seen[u]) for r, u in zip(rel, users)]
-        keep = np.array([len(r) > 0 for r in rel])
-        users, rel = users[keep], [r for r, k in zip(rel, keep) if k]
+        users, rel = p["users"], p["rel"]
         for name, m in fitted.items():
             t0 = time.time()
             top = topk(m, users, p["pool"], kmax, p["seen"])
@@ -107,6 +116,8 @@ def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity"
             res.update({f"coverage@{k}": coverage_at_k(top, k, len(p["pool"])) for k in cfg.ks})
             res.update(protocol=proto, model=name, pool_size=len(p["pool"]), seconds=round(time.time() - t0, 2))
             rows.append(res)
+            per_user.append(pd.DataFrame({"protocol": proto, "model": name, "user_id": users,
+                                          "trecall@100": trecall_per_user(top, rel, 100)}))
             print(f"[{proto}] {name}: " + ", ".join(f"{k}={v:.4f}" for k, v in res.items()
                                                     if k.startswith(("trecall@100", "recall@100", "coverage@100"))), flush=True)
             if proto == "full_info":
@@ -116,6 +127,7 @@ def run_retrieval(cfg: Config, models: tuple[str, ...] = ("random", "popularity"
     lead = ["protocol", "model", "n_users", "pool_size", "mean_relevant_per_user"]
     out = out[lead + [c for c in out.columns if c not in lead]]
     out.to_csv(cfg.results_dir / "retrieval_metrics.csv", index=False)
+    pd.concat(per_user).to_parquet(cfg.artifact_dir / "per_user_retrieval.parquet", index=False)
     np.savez(cfg.artifact_dir / "full_info_topk.npz", **small_topk)
     # users kept for full-info (with >=1 relevant item), in the same order as the top-k rows
     np.save(cfg.artifact_dir / "full_info_users.npy", fi_users)
@@ -216,7 +228,7 @@ def run_ranking(cfg: Config, retriever_for_candidates: str = "two_tower") -> pd.
     expo = np.bincount(big.loc[big.period == HIST, "video_id"], minlength=len(pop)).astype(float)
     prop = np.clip(expo / expo.max(), 0.01, 1.0)
 
-    rows = []
+    rows, per_user = [], []
     for name, df in eval_sets.items():
         Xe = frame(df)
         labels = df.watch_ratio.to_numpy()
@@ -237,10 +249,15 @@ def run_ranking(cfg: Config, retriever_for_candidates: str = "two_tower") -> pd.
                 r[f"ipw_ndcg@{cfg.ndcg_k}"] = ndcg_groups(s, gains, grp, cfg.ndcg_k, weights=w)
             r.update(topk_mean_gain(s, labels, grp, cfg.ndcg_k, cfg.like_threshold))
             rows.append(r)
+            wr_u, like_u = topk_per_group(s, labels, grp, cfg.ndcg_k, cfg.like_threshold)
+            per_user.append(pd.DataFrame({"eval_set": name, "model": m, "user_id": np.unique(grp),
+                                          "ndcg@10": ndcg_per_group(s, gains, grp, cfg.ndcg_k),
+                                          "like@10": like_u, "watch_ratio@10": wr_u}))
             print(f"[{name}] {m}: ndcg@{cfg.ndcg_k}={r[f'ndcg@{cfg.ndcg_k}']:.4f}", flush=True)
         del Xe
     out = pd.DataFrame(rows)
     out.to_csv(cfg.results_dir / "ranking_metrics.csv", index=False)
+    pd.concat(per_user).to_parquet(cfg.artifact_dir / "per_user_ranking.parquet", index=False)
     info["candidate_retriever"] = retriever_for_candidates
     with open(cfg.results_dir / "ranking_train_info.json", "w") as f:
         json.dump(info, f, indent=2)
