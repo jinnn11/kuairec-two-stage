@@ -16,6 +16,9 @@ on the big matrix only; the small matrix's pairs never enter training. The same 
 | **Logged** (the usual one) | big-matrix views after a time cutoff (2,060,194 views) | agreement with what the old system showed and users then watched |
 | **Full information** | the small matrix (4,676,570 user-video pairs) | how users react to every video, not just the ones they were shown |
 
+![Overview: (a) the two-stage recommender, from candidate retrieval to LightGBM ranking, served by FastAPI; (b) the same trained models scored on the logged big matrix and on the fully observed small matrix](figures/overview.png)
+*Figure 1. (a) The selected pipeline: item-kNN and two-tower candidates are interleaved, scored with 57 features by a LightGBM ranker and returned as a top-10 list by one FastAPI endpoint. (b) The same trained models are tested on KuaiRec's logged big matrix (split by time) and on its fully observed small matrix (users split into validation and test halves); red notes mark the key results.*
+
 All intervals are 95% bootstrap CIs over users (2,000 resamples). Sources: `results/headline.json`,
 `results/bootstrap_ci.json`, `results/selection.json`, `results/two_tower_seeds.csv`.
 

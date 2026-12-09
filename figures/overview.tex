@@ -1,0 +1,139 @@
+% Shared preamble for portfolio overview figures (copy verbatim into each figure's .tex)
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric,shapes.misc}
+% Semantic palette (same meaning in every repo)
+\definecolor{ink}{HTML}{1F2937}     % text, arrows
+\definecolor{cgray}{HTML}{6B7280}   % data sources, datasets, files
+\definecolor{cblue}{HTML}{3B6FB6}   % processing / pipeline steps
+\definecolor{cpurple}{HTML}{7B5EA7} % models, LLMs, learned components
+\definecolor{cgreen}{HTML}{2E8B57}  % evaluation, grading, metrics
+\definecolor{corange}{HTML}{C9731F} % serving, deployment, infrastructure
+\definecolor{cred}{HTML}{B03A2E}    % findings / failure annotations (sparingly)
+\tikzset{
+  every node/.style={text=ink},
+  box/.style={draw=#1, fill=#1!8, line width=0.7pt, rounded corners=2.5pt,
+              minimum height=9mm, inner xsep=5pt, inner ysep=3.5pt, align=center, font=\small},
+  box/.default=cblue,
+  data/.style={cylinder, shape border rotate=90, aspect=0.18, draw=cgray, fill=cgray!8,
+               line width=0.7pt, minimum height=11mm, minimum width=19mm, align=center, font=\small},
+  group/.style={draw=cgray!65, dashed, line width=0.6pt, rounded corners=4pt, inner sep=7pt},
+  grouplabel/.style={font=\scriptsize\bfseries, text=cgray!90!black, anchor=south west, inner sep=2pt},
+  panel/.style={font=\small\bfseries, anchor=south west, inner sep=0pt},
+  arr/.style={-{Stealth[length=2.3mm,width=1.7mm]}, line width=0.75pt, draw=ink!80},
+  darr/.style={arr, dashed},
+  note/.style={font=\scriptsize, text=ink!72, align=center, inner sep=1.5pt},
+  finding/.style={font=\scriptsize\itshape, text=cred, align=center, inner sep=1.5pt},
+  num/.style={font=\scriptsize, text=ink!70},
+}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+% ---------------------------------------------------------------------------
+% Figure 1 for kuairec-two-stage: (a) the served two-stage pipeline,
+% (b) how the same trained models are scored on the two KuaiRec test sets.
+% Every number comes from results/*.json and README.md.
+% ---------------------------------------------------------------------------
+\tikzset{
+  rbox/.style={box=cpurple, text width=24.5mm, minimum height=7.5mm, inner ysep=2pt},
+  seg/.style={draw=cgray, fill=cgray!8, line width=0.7pt, minimum height=7.5mm, inner xsep=1pt,
+              inner ysep=1pt, align=center, font=\scriptsize, anchor=west},
+  head/.style={anchor=north west, inner sep=0pt, align=left, font=\scriptsize, text=ink!72},
+  keyt/.style={note, anchor=west, text height=1.5ex, text depth=0.3ex},
+  key/.style={draw=#1, fill=#1!8, line width=0.6pt, rounded corners=1pt, minimum size=2.6mm, inner sep=0pt},
+}
+% second line of a box: smaller, softer, with word spacing matched to the smaller size
+\newcommand{\sub}[1]{\\[-1.5pt]{\scriptsize\spaceskip=.3333em\xspaceskip=.5em\color{ink!72}#1}}
+% typewriter braces/underscore from the typewriter font itself
+\newcommand{\tlb}{\char123}\newcommand{\trb}{\char125}\newcommand{\tus}{\char95}
+
+\begin{document}
+\begin{tikzpicture}
+%% ======================= (a) two-stage recommender =======================
+\node[anchor=west, font=\small, inner sep=1pt] (uid) at (0,0) {user id};
+\node[rbox, right=13mm of uid, yshift=4.5mm] (knn) {Item-kNN\sub{cosine, 200 neighbours}};
+\node[rbox, below=1.4mm of knn] (tt)  {Two-tower\sub{log-Q corrected}};
+\node[rbox, below=1.4mm of tt, dashed] (pop) {Popularity\sub{baseline, not served}};
+\node[group, fit=(knn)(tt)(pop)] (retg) {};
+\node[grouplabel] at (retg.north west) {Candidate retrieval over 10,728 videos};
+
+\node[box,         text width=17mm,   anchor=west] (mix) at ($(knn.east |- uid)+(9.5mm,0)$) {Interleave\sub{400 candidates}};
+\node[box,         text width=21mm,   right=5.5mm of mix] (feat) {Feature builder\sub{57 features}};
+\node[box=cpurple, text width=23.5mm, right=5.5mm of feat] (rank) {LightGBM ranker\sub{watch-ratio regression}};
+\node[anchor=west, font=\small, align=center, inner sep=1pt, right=11mm of rank] (top) {top-10\\videos};
+
+\begin{scope}[on background layer]
+  \node[fill=corange!4, draw=corange!70, line width=0.6pt, rounded corners=4pt, inner sep=0pt,
+        fit={($(retg.south west)+(-3mm,-2.5mm)$) ($(rank.east |- retg.north)+(3mm,5mm)$)}] (srv) {};
+\end{scope}
+\node[anchor=south east, align=right, font=\scriptsize, text=corange!75!black, inner sep=0pt]
+  at ($(srv.south east)+(-2.5mm,2.5mm)$)
+  {{\small\bfseries FastAPI}\enspace\code{GET /recommend/\tlb user\tus id\trb}\\[1pt]
+   6.0 ms p50, 8.0 ms p95 per request on a laptop CPU};
+\node[panel] at ($(0,0 |- srv.north)+(0,2mm)$) {(a) Two-stage recommender (the selected pipeline)};
+
+\draw[arr] (uid) -- (retg.west |- uid);
+\draw[arr] (knn.east) -- ($(mix.west)+(0,1.6mm)$);
+\draw[arr] (tt.east)  -- ($(mix.west)+(0,-1.6mm)$);
+\draw[arr] (mix) -- (feat);
+\draw[arr] (feat) -- (rank);
+\draw[arr] (rank) -- (top);
+
+%% ======================= (b) two test sets =======================
+\begin{scope}[shift={($(0,0 |- srv.south)+(0,-6.5mm)$)}]
+\node[panel] at (0,0) {(b) Same trained models, two test sets};
+
+% Big matrix: logged, split by time
+\node[head] (bigh) at (0,-0.22)
+  {{\small\bfseries\color{ink}Big matrix}\enspace logged: 7,176 users $\times$ 10,728 videos, 16\% dense\\
+   biased by what the old system chose to show; split by time};
+\node[seg, minimum width=45.6mm, anchor=north west] (hist) at ($(bigh.south west)+(0,-1.8mm)$) {history\\60\%};
+\node[seg, minimum width=15.2mm] (rtr) at (hist.east) {ranker-train\\20\%};
+\node[seg, minimum width=15.2mm] (tst) at (rtr.east)  {test\\20\%};
+
+% Trained models
+\path let \p1=(hist.west), \p2=(rtr.east) in
+  node[box=cpurple, minimum width={\x2-\x1}, anchor=north west] (models) at ($(hist.south west)+(0,-4.5mm)$)
+  {Trained models from (a)\sub{retrievers + LightGBM, fit on the big matrix only}};
+\draw[arr] (hist.south) -- (hist.south |- models.north) node[midway, right=1pt, note] {fit retrievers, features};
+\draw[arr] (rtr.south) -- (rtr.south |- models.north) node[midway, right=1pt, note] {ranker labels};
+
+% Small matrix: fully observed, users split in half
+\node[head] (smh) at ($(0,0 |- models.south)+(0,-3mm)$)
+  {{\small\bfseries\color{ink}Small matrix}\enspace fully observed (99.6\%): 1,411 users $\times$ 3,327 videos};
+\node[seg, minimum width=29mm, anchor=north west] (val) at ($(smh.south west)+(0,-1.8mm)$) {validation half: 705 users\\pick 1 of 32 pipelines};
+\node[seg, minimum width=29mm] (hold) at (val.east) {test half: 706 users\\report the gain};
+
+% Evaluations
+\node[box=cgreen, text width=29mm, anchor=west] (logev)  at (9.0,0 |- hist.center) {Logged test\sub{2,060,194 views}};
+\node[box=cgreen, text width=29mm, anchor=west] (fullev) at (9.0,0 |- val.center)  {Full-information test\sub{4,676,570 user-video pairs}};
+\draw[arr] (tst.east) -- (logev.west);
+\draw[arr] (hold.east) -- (fullev.west) node[midway, above, num] {all 1,411 users};
+\coordinate (j) at (logev.south |- models.east);
+\draw[darr] (models.east) -- (j) -- (logev.south);
+\draw[darr] (j) -- (fullev.north);
+\node[note, above] at ($(models.east)!0.5!(j)$) {same models, scored on both};
+
+% Findings
+\node[finding, anchor=west, align=left] (f1) at ($(logev.east)+(2.5mm,0)$)
+  {ranks two-tower 1st; full information\\ranks it 3rd (item-kNN +36\%)\\[3pt]
+   overstates the ranker's gain over\\popularity 13.5$\times$ (NDCG@10)};
+\node[finding, anchor=west, align=left] (f3) at ($(fullev.east)+(2.5mm,0)$)
+  {pipeline chosen on validation users,\\not the logged test: top-10 like rate\\63.4\% $\to$ 67.4\% on the test users};
+
+% Legend
+\node[key=cgray] (k1) at ($(0.13,0 |- val.south)+(0,-4mm)$) {};
+\node[keyt] (t1) at (k1.east) {data};
+\node[key=cblue, right=3.5mm of t1] (k2) {};
+\node[keyt] (t2) at (k2.east) {processing};
+\node[key=cpurple, right=3.5mm of t2] (k3) {};
+\node[keyt] (t3) at (k3.east) {learned model};
+\node[key=cgreen, right=3.5mm of t3] (k4) {};
+\node[keyt] (t4) at (k4.east) {evaluation};
+\node[key=corange, right=3.5mm of t4] (k5) {};
+\node[keyt] (t5) at (k5.east) {serving};
+\node[finding, anchor=west, right=3.5mm of t5] (t6) {red: key finding};
+\end{scope}
+\end{tikzpicture}
+\end{document}
