@@ -1,4 +1,7 @@
-"""Load KuaiRec, remove small-matrix pairs from the big matrix, and split by time.
+"""Load KuaiRec, remove small-matrix pairs from the big matrix, and split it into periods.
+
+The main results split by time (timestamp quantiles); cfg.split = "random" assigns each
+interaction to a period at random with the same shares (robustness check).
 
 Periods in the big matrix (logged, ~16% dense):
   0 = history      fit retrieval models and all feature statistics
@@ -37,7 +40,7 @@ def read_matrix(path: Path, need_time: bool) -> tuple[pd.DataFrame, dict]:
 
 
 def prepare(cfg: Config) -> dict:
-    """Build processed parquet files and return split statistics."""
+    """Build processed parquet files and return split statistics (time or random split, see Config.split)."""
     cfg.ensure_dirs()
     big, big_info = read_matrix(cfg.raw_dir / "big_matrix.csv", need_time=True)
     small, small_info = read_matrix(cfg.raw_dir / "small_matrix.csv", need_time=False)
@@ -61,12 +64,18 @@ def prepare(cfg: Config) -> dict:
     stats["big_repeat_views_dropped"] = int(dup.sum())
     big = big.loc[~dup].reset_index(drop=True)
 
-    t1, t2 = np.quantile(big.timestamp.to_numpy(), [cfg.q_hist, cfg.q_rank])
-    big["period"] = np.where(big.timestamp < t1, HIST, np.where(big.timestamp < t2, RANK, TEST)).astype("int8")
+    stats["big_rows_used"] = int(len(big))
+    if cfg.split == "time":
+        t1, t2 = np.quantile(big.timestamp.to_numpy(), [cfg.q_hist, cfg.q_rank])
+        big["period"] = np.where(big.timestamp < t1, HIST, np.where(big.timestamp < t2, RANK, TEST)).astype("int8")
+        stats.update(cutoff_hist=str(pd.to_datetime(t1, unit="s")), cutoff_test=str(pd.to_datetime(t2, unit="s")))
+    elif cfg.split == "random":
+        r = np.random.default_rng(cfg.random_split_seed).random(len(big))
+        big["period"] = np.where(r < cfg.q_hist, HIST, np.where(r < cfg.q_rank, RANK, TEST)).astype("int8")
+        stats.update(split="random", random_split_seed=cfg.random_split_seed)
+    else:
+        raise ValueError(cfg.split)
     stats.update(
-        big_rows_used=int(len(big)),
-        cutoff_hist=str(pd.to_datetime(t1, unit="s")),
-        cutoff_test=str(pd.to_datetime(t2, unit="s")),
         rows_per_period={int(k): int(v) for k, v in big.period.value_counts().sort_index().items()},
         big_users=int(big.user_id.nunique()),
         big_items=int(big.video_id.nunique()),

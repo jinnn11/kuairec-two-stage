@@ -1,7 +1,8 @@
 """End-to-end stages: retrieval training + evaluation, ranker training + evaluation.
 
 Two evaluation protocols, same trained models:
-  logged     held-out big-matrix interactions after the test cutoff (sparse, exposure-biased)
+  logged     held-out big-matrix interactions (the test period: after the time cutoff in the main
+             results, a random 20% under the random split); sparse and exposure-biased
   full_info  the small matrix: 1.4K users x 3.3K videos, ~99.6% of pairs observed
 """
 from __future__ import annotations

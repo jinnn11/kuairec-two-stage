@@ -104,4 +104,44 @@ def test_analysis(cfg):
     assert lo <= b["two_stage_like_rate@10"]["lgbm_regression"]["mean"] <= hi
     s = selection(cfg, ns=(5, 10))
     assert s["n_validation_users"] > 0 and s["grid_size"] == 4 * 2 * 2
-    assert s["logged_eval_pick"]["retriever"] == "two_tower"
+    assert s["logged_eval_pick"] == expected_logged_pick(cfg.results_dir, cfg.ks, cfg.ndcg_k, cfg.n_candidates)
+
+
+def expected_logged_pick(results_dir, ks, ndcg_k, n_candidates) -> dict:
+    """The logged winners at each stage, read straight from the metrics CSVs."""
+    rm = pd.read_csv(results_dir / "retrieval_metrics.csv")
+    rm = rm[(rm.protocol == "logged") & rm.model.isin(["two_tower", "item_knn", "popularity"])]
+    col = "trecall@100" if "trecall@100" in rm.columns else f"trecall@{max(ks)}"
+    km = pd.read_csv(results_dir / "ranking_metrics.csv")
+    km = km[(km.eval_set == "logged") & km.model.isin(["lgbm_regression", "lgbm_lambdarank"])]
+    return {"retriever": rm.sort_values(col).model.iloc[-1], "n_candidates": n_candidates,
+            "ranker": km.sort_values(f"ndcg@{ndcg_k}").model.iloc[-1]}
+
+
+def test_published_time_split_pick():
+    """The committed time-split results pin the pipeline logged evaluation picks."""
+    from pathlib import Path
+
+    res = Path(__file__).resolve().parents[1] / "results"
+    pick = expected_logged_pick(res, (20, 50, 100, 200), 10, 200)
+    assert (pick["retriever"], pick["n_candidates"], pick["ranker"]) == ("two_tower", 200, "lgbm_regression")
+    assert json.loads((res / "selection.json").read_text())["logged_eval_pick"] == pick
+
+
+def test_random_split(tmp_path, cfg):
+    """Random split: same 60/20/20 shares, no time ordering, reproducible per seed, seeds differ."""
+    from dataclasses import replace
+
+    periods = []
+    for seed, name in [(7, "a"), (7, "b"), (8, "c")]:
+        c = replace(cfg, split="random", random_split_seed=seed, work_dir=tmp_path / name, results_dir=tmp_path / f"r{name}")
+        prepare(c)
+        big, small = load_processed(c)
+        assert not np.isin(pair_key(big.user_id, big.video_id), pair_key(small.user_id, small.video_id)).any()
+        share = big.period.value_counts(normalize=True).sort_index()
+        assert share.loc[0] == pytest.approx(0.6, abs=0.05) and share.loc[2] == pytest.approx(0.2, abs=0.05)
+        periods.append(big.sort_values(["user_id", "video_id"]).period.to_numpy())
+    assert (periods[0] == periods[1]).all() and not (periods[0] == periods[2]).all()
+    # periods interleave in time (unlike the time split)
+    t = big.groupby("period").timestamp.agg(["min", "max"])
+    assert t.loc[0, "max"] > t.loc[2, "min"]

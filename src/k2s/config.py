@@ -17,6 +17,11 @@ class Config:
     # history (fit retrieval + feature stats) < q_hist <= ranker-train < q_rank <= test
     q_hist: float = 0.6
     q_rank: float = 0.8
+    # "time": split by timestamp quantiles (main results). "random": assign each big-matrix
+    # interaction to a period at random with the same 60/20/20 shares (robustness check;
+    # leaks future interactions into training).
+    split: str = "time"
+    random_split_seed: int = 7
 
     # "Like" proxy suggested by the dataset authors: watch_ratio > 2.0
     like_threshold: float = 2.0

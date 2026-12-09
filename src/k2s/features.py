@@ -1,7 +1,8 @@
 """User, item, user-x-item and context features.
 
-All statistics come from the history period only (period 0), so the ranker's
-training labels (period 1) and both test sets never leak into features.
+User/video history statistics come from the history period only (period 0). Platform-wide
+engagement (item_daily_features) is cut at the time-split history cutoff for every split, so
+the random-split robustness check does not see later days of platform data either.
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def item_static(cfg: Config, n_items: int, hist_end_ts: float) -> pd.DataFrame:
     out["i_log_duration"] = np.log1p(daily.groupby("video_id")["video_duration"].median().reindex(out.index))
     out["i_tag_id"] = first["video_tag_id"].fillna(-1)
 
-    # Platform-wide engagement up to the end of the history period only.
+    # Platform-wide engagement before the time-split history cutoff (the same window for every split).
     end_date = int(pd.to_datetime(hist_end_ts, unit="s").strftime("%Y%m%d"))
     past = daily[daily.date < end_date]
     cols = [c for c in DAILY_SUM_COLS if c in past.columns]
@@ -94,7 +95,8 @@ class FeatureBuilder:
     def __init__(self, cfg: Config, big: pd.DataFrame, n_users: int, n_items: int):
         hist = big[big.period == HIST]
         self.users = user_static(cfg, n_users)
-        self.items = item_static(cfg, n_items, float(hist.timestamp.max()))
+        # time-split history cutoff (data.py's t1), whatever split produced `big`
+        self.items = item_static(cfg, n_items, float(np.quantile(big.timestamp.to_numpy(), cfg.q_hist)))
         self.hist = history_tables(hist, self.items, cfg.like_threshold)
         # dense lookups for speed at serving time
         self.u_mat = self.users.join(self.hist["user"]).astype("float32")

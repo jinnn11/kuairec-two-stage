@@ -26,9 +26,12 @@ from .two_tower import EmbeddingScorer
 N_BOOT = 2000
 
 
+PREC = 6  # stored precision; text and tables round once from these
+
+
 def ci(samples: np.ndarray) -> list[float]:
     lo, hi = np.percentile(samples, [2.5, 97.5])
-    return [round(float(lo), 4), round(float(hi), 4)]
+    return [round(float(lo), PREC), round(float(hi), PREC)]
 
 
 def boot_means(M: np.ndarray, rng, n_boot: int = N_BOOT) -> np.ndarray:
@@ -42,7 +45,7 @@ def wide(df: pd.DataFrame, key: str, value: str) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------- 1. bootstrap
-def bootstrap(cfg: Config) -> dict:
+def bootstrap(cfg: Config, save: bool = True) -> dict:
     rng = np.random.default_rng(cfg.seed)
     ret = pd.read_parquet(cfg.artifact_dir / "per_user_retrieval.parquet")
     rank = pd.read_parquet(cfg.artifact_dir / "per_user_ranking.parquet")
@@ -55,12 +58,12 @@ def bootstrap(cfg: Config) -> dict:
         B = boot_means(W.to_numpy(), rng)
         bs[proto] = pd.DataFrame(B, columns=W.columns)
         out["retrieval_recall@100"][proto] = {
-            m: {"mean": round(float(W[m].mean()), 4), "ci95": ci(bs[proto][m])} for m in W.columns}
+            m: {"mean": round(float(W[m].mean()), PREC), "ci95": ci(bs[proto][m])} for m in W.columns}
         out["retrieval_recall@100"][proto]["n_users"] = int(len(W))
     gap = bs["full_info"]["item_knn"] / bs["full_info"]["two_tower"] - 1
     out["full_info_item_knn_over_two_tower"] = {"point": round(float(
         out["retrieval_recall@100"]["full_info"]["item_knn"]["mean"]
-        / out["retrieval_recall@100"]["full_info"]["two_tower"]["mean"] - 1), 4), "ci95": ci(gap)}
+        / out["retrieval_recall@100"]["full_info"]["two_tower"]["mean"] - 1), PREC), "ci95": ci(gap)}
     out["logged_two_tower_minus_item_knn"] = {"ci95": ci(bs["logged"]["two_tower"] - bs["logged"]["item_knn"])}
     out["share_of_resamples_with_rank_flip"] = round(float(np.mean(
         (bs["logged"]["two_tower"] > bs["logged"]["item_knn"]).to_numpy()
@@ -74,12 +77,12 @@ def bootstrap(cfg: Config) -> dict:
         j_l, j_p = list(W.columns).index("lgbm_regression"), list(W.columns).index("popularity")
         lifts[es] = B[:, j_l] / B[:, j_p] - 1
         points[es] = float(W.lgbm_regression.mean() / W.popularity.mean() - 1)
-        out[f"ndcg@10_{es}"] = {c: {"mean": round(float(W[c].mean()), 4), "ci95": ci(B[:, j])}
+        out[f"ndcg@10_{es}"] = {c: {"mean": round(float(W[c].mean()), PREC), "ci95": ci(B[:, j])}
                                 for j, c in enumerate(W.columns)}
         out[f"ndcg@10_{es}"]["n_users"] = int(len(W))
-        out[f"lgbm_lift_over_popularity_{es}"] = {"point": round(points[es], 4), "ci95": ci(lifts[es])}
+        out[f"lgbm_lift_over_popularity_{es}"] = {"point": round(points[es], PREC), "ci95": ci(lifts[es])}
     out["lift_ratio_logged_over_full_info"] = {
-        "point": round(points["logged"] / points["full_info_two_stage"], 2),
+        "point": round(points["logged"] / points["full_info_two_stage"], PREC),
         "ci95": ci(lifts["logged"] / lifts["full_info_two_stage"])}
 
     # two-stage like rate (top 10) vs popularity ranking vs the user's base like rate
@@ -87,13 +90,14 @@ def bootstrap(cfg: Config) -> dict:
     base = (small.assign(like=small.watch_ratio > cfg.like_threshold).groupby("user_id").like.mean())
     W["base_rate"] = base.reindex(W.index).to_numpy()
     B = boot_means(W.to_numpy(), rng)
-    out["two_stage_like_rate@10"] = {c: {"mean": round(float(W[c].mean()), 4), "ci95": ci(B[:, j])}
+    out["two_stage_like_rate@10"] = {c: {"mean": round(float(W[c].mean()), PREC), "ci95": ci(B[:, j])}
                                      for j, c in enumerate(W.columns)}
     out["two_stage_like_rate@10"]["lgbm_minus_popularity"] = {
-        "point": round(float((W.lgbm_regression - W.popularity).mean()), 4), "ci95": ci(B[:, 0] - B[:, 1])}
+        "point": round(float((W.lgbm_regression - W.popularity).mean()), PREC), "ci95": ci(B[:, 0] - B[:, 1])}
     out["two_stage_like_rate@10"]["n_users"] = int(len(W))
-    with open(cfg.results_dir / "bootstrap_ci.json", "w") as f:
-        json.dump(out, f, indent=2)
+    if save:
+        with open(cfg.results_dir / "bootstrap_ci.json", "w") as f:
+            json.dump(out, f, indent=2)
     return out
 
 
@@ -201,11 +205,19 @@ def selection(cfg: Config, ns=(50, 100, 200, 400), split_seed: int = 2026) -> di
             for ranker in ["lgbm_regression", "lgbm_lambdarank"]:
                 v = evaluate(retriever, n, ranker, val_users)
                 grid.append({"retriever": retriever, "n_candidates": n, "ranker": ranker,
-                             "val_like_rate@10": round(float(v.mean()), 4)})
+                             "val_like_rate@10": round(float(v.mean()), PREC)})
     grid = pd.DataFrame(grid).sort_values("val_like_rate@10", ascending=False)
     grid.to_csv(cfg.results_dir / "selection_grid_validation.csv", index=False)
     best = grid.iloc[0]
-    logged_pick = ("two_tower", cfg.n_candidates, "lgbm_regression")  # logged-eval winners at each stage
+    # The pipeline logged evaluation would ship: its best retriever (among the candidate sources
+    # above) and its best LightGBM ranker, at the default candidate count.
+    rm = pd.read_csv(cfg.results_dir / "retrieval_metrics.csv")
+    rm = rm[(rm.protocol == "logged") & rm.model.isin(["two_tower", "item_knn", "popularity"])]
+    km = pd.read_csv(cfg.results_dir / "ranking_metrics.csv")
+    km = km[(km.eval_set == "logged") & km.model.isin(["lgbm_regression", "lgbm_lambdarank"])]
+    col = "trecall@100" if "trecall@100" in rm.columns else f"trecall@{max(cfg.ks)}"
+    logged_pick = (rm.loc[rm[col].idxmax(), "model"], cfg.n_candidates,
+                   km.loc[km[f"ndcg@{cfg.ndcg_k}"].idxmax(), "model"])
     full_pick = (best.retriever, int(best.n_candidates), best.ranker)
 
     a = evaluate(*logged_pick, test_users)
@@ -223,14 +235,14 @@ def selection(cfg: Config, ns=(50, 100, 200, 400), split_seed: int = 2026) -> di
         "full_info_pick_on_validation": {"retriever": full_pick[0], "n_candidates": full_pick[1],
                                          "ranker": full_pick[2], "val_like_rate@10": float(best["val_like_rate@10"])},
         "test_like_rate@10": {
-            "logged_pick": {"mean": round(float(M[:, 0].mean()), 4), "ci95": ci(B[:, 0])},
-            "full_info_pick": {"mean": round(float(M[:, 1].mean()), 4), "ci95": ci(B[:, 1])},
-            "two_tower_candidates_popularity_ranked": {"mean": round(float(M[:, 2].mean()), 4), "ci95": ci(B[:, 2])},
-            "base_rate": {"mean": round(float(M[:, 3].mean()), 4), "ci95": ci(B[:, 3])},
+            "logged_pick": {"mean": round(float(M[:, 0].mean()), PREC), "ci95": ci(B[:, 0])},
+            "full_info_pick": {"mean": round(float(M[:, 1].mean()), PREC), "ci95": ci(B[:, 1])},
+            "two_tower_candidates_popularity_ranked": {"mean": round(float(M[:, 2].mean()), PREC), "ci95": ci(B[:, 2])},
+            "base_rate": {"mean": round(float(M[:, 3].mean()), PREC), "ci95": ci(B[:, 3])},
         },
-        "gain_full_info_pick_minus_logged_pick": {"points": round(float(M[:, 1].mean() - M[:, 0].mean()), 4),
+        "gain_full_info_pick_minus_logged_pick": {"points": round(float(M[:, 1].mean() - M[:, 0].mean()), PREC),
                                                   "ci95": ci(B[:, 1] - B[:, 0])},
-        "relative_gain": {"point": round(float(M[:, 1].mean() / M[:, 0].mean() - 1), 4),
+        "relative_gain": {"point": round(float(M[:, 1].mean() / M[:, 0].mean() - 1), PREC),
                           "ci95": ci(B[:, 1] / B[:, 0] - 1)},
     }
     with open(cfg.results_dir / "selection.json", "w") as f:
