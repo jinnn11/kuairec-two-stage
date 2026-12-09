@@ -39,11 +39,19 @@ the two-tower model first and puts popularity below random. The flip (two-tower 
 item-kNN > two-tower under full information) holds in **100% of bootstrap resamples** and for **3 of 3
 two-tower training seeds** (logged 0.0133–0.0141 vs item-kNN 0.0108; full information 0.258–0.262 vs 0.3585).
 
-**Why:** the catalog turns over fast. 43.7% of test-period views are of videos never seen in the
+**Why popularity falls below random:** the catalog turns over fast. 43.7% of test-period views are of videos never seen in the
 training history, and the history's 100 most-viewed videos get 7.2% of history views but only 0.1% of
 test views (Spearman correlation of per-video views, history vs test: -0.358). The logged test scores
 "recommend what people liked before" as a miss because the old system **stopped showing** those videos,
-not because users stopped liking them. The fully observed matrix shows they still like them.
+not because users stopped liking them. The fully observed matrix shows they still like them. Churn also widens
+the two-tower's logged lead, but the flip itself persists without it (next paragraph).
+
+**Robustness: random split.** Splitting the big matrix at random by interaction instead (same 60/20/20 shares,
+split seeds 7/8/9; platform engagement features keep the time split's window) removes the churn (0.0% of test views
+are of unseen videos) but **not the retrieval flip**: two-tower is still 1st logged and 3rd under full information
+for all three seeds, and item-kNN still beats it by +20.0% to +21.9%. The pipeline-selection gain (result 3) does
+not survive it: +0.0 to +1.2 points, with near-tied validation picks. A random split leaks future views into
+training, so it flatters logged evaluation (`results/random_split_summary.md`).
 
 **2. Ranking: same winner, a 13.5x different margin.** NDCG@10 on watch ratio (gain capped at 5):
 
@@ -59,6 +67,7 @@ The logged test says LightGBM improves on popularity by **+78.9% [77.4%, 80.3%]*
 **+5.8% [5.2%, 6.5%]**: the logged test overstates the gain **13.5x [12.1x, 15.1x]**. Weighting the logged NDCG by
 inverse exposure (propensity = video's share of history views) did not help: its model ordering agrees with
 full information less well (Kendall tau 0.4) than the unweighted one (0.8); see `results/protocol_comparison.md`.
+Dropping test views of unseen videos within the time split halves it to 7.0x [6.3, 7.8] (`results/ablation_seen_videos.json`); a random split with no unseen videos gives 2.7x–4.4x.
 
 **3. Fixing the choice, measured on held-out users.** The 1,411 fully observed users were split 50/50 with a fixed
 seed. On the **validation half** only, 32 pipelines (4 candidate sources x 4 candidate counts x 2 rankers) were scored
@@ -132,6 +141,8 @@ python scripts/run_ranking.py    # ~1 min
 python scripts/run_analysis.py   # bootstrap, selection, 3-seed check
 python scripts/bench_serving.py && python scripts/bench_serving.py --pipeline union
 python scripts/make_report.py    # tables, figures, results/headline.json
+python scripts/run_random_split.py  # robustness: random split, seeds 7/8/9 (~5 min)
+python scripts/ablation_seen_videos.py  # time split without unseen-video test views
 python -m pytest -q              # tests on a synthetic KuaiRec-shaped sample
 ```
 

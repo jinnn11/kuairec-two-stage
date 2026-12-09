@@ -1,0 +1,85 @@
+{
+  "split": "time",
+  "n_boot": 2000,
+  "ranking_all_logged_rows": {
+    "rows": 1559412,
+    "users": 6961,
+    "lgbm_lift_over_popularity_logged": {
+      "point": 0.789063,
+      "ci95": [
+        0.774153,
+        0.80347
+      ]
+    },
+    "lift_ratio_logged_over_full_info": {
+      "point": 13.52733,
+      "ci95": [
+        12.217621,
+        15.120749
+      ]
+    }
+  },
+  "ranking_history_seen_videos_only": {
+    "rows": 865270,
+    "users": 6959,
+    "lgbm_lift_over_popularity_logged": {
+      "point": 0.406541,
+      "ci95": [
+        0.397306,
+        0.415551
+      ]
+    },
+    "lift_ratio_logged_over_full_info": {
+      "point": 6.969557,
+      "ci95": [
+        6.269262,
+        7.795435
+      ]
+    }
+  },
+  "ranking_full_info_lift": {
+    "point": 0.058331,
+    "ci95": [
+      0.052296,
+      0.064661
+    ]
+  },
+  "retrieval_logged_recall@100_history_seen_videos_only": {
+    "n_users": 6017,
+    "two_tower": {
+      "mean": 0.035169,
+      "ci95": [
+        0.032178,
+        0.03835
+      ]
+    },
+    "two_tower_no_logq": {
+      "mean": 0.018483,
+      "ci95": [
+        0.016182,
+        0.021089
+      ]
+    },
+    "item_knn": {
+      "mean": 0.033624,
+      "ci95": [
+        0.030636,
+        0.036939
+      ]
+    },
+    "popularity": {
+      "mean": 0.019155,
+      "ci95": [
+        0.017246,
+        0.021135
+      ]
+    },
+    "random": {
+      "mean": 0.010418,
+      "ci95": [
+        0.009215,
+        0.01169
+      ]
+    }
+  }
+}

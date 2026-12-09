@@ -1,0 +1,11 @@
+{
+  "train_rows": 1084817,
+  "val_rows": 120273,
+  "train_users": 6459,
+  "regression_best_iter": 255,
+  "lambdarank_best_iter": 67,
+  "regression_fit_seconds": 8.7,
+  "lambdarank_fit_seconds": 7.0,
+  "n_features": 57,
+  "candidate_retriever": "two_tower"
+}

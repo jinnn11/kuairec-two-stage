@@ -1,0 +1,224 @@
+{
+  "n_boot": 2000,
+  "resampling_unit": "user",
+  "retrieval_recall@100": {
+    "logged": {
+      "item_knn": {
+        "mean": 0.346453,
+        "ci95": [
+          0.341015,
+          0.352362
+        ]
+      },
+      "popularity": {
+        "mean": 0.29831,
+        "ci95": [
+          0.292959,
+          0.303574
+        ]
+      },
+      "random": {
+        "mean": 0.011359,
+        "ci95": [
+          0.010507,
+          0.012254
+        ]
+      },
+      "two_tower": {
+        "mean": 0.378488,
+        "ci95": [
+          0.373194,
+          0.383792
+        ]
+      },
+      "two_tower_no_logq": {
+        "mean": 0.064191,
+        "ci95": [
+          0.061026,
+          0.067273
+        ]
+      },
+      "n_users": 7111
+    },
+    "full_info": {
+      "item_knn": {
+        "mean": 0.404544,
+        "ci95": [
+          0.395449,
+          0.413704
+        ]
+      },
+      "popularity": {
+        "mean": 0.398275,
+        "ci95": [
+          0.389772,
+          0.406921
+        ]
+      },
+      "random": {
+        "mean": 0.054483,
+        "ci95": [
+          0.052025,
+          0.056963
+        ]
+      },
+      "two_tower": {
+        "mean": 0.333543,
+        "ci95": [
+          0.323105,
+          0.343346
+        ]
+      },
+      "two_tower_no_logq": {
+        "mean": 0.180124,
+        "ci95": [
+          0.169314,
+          0.190233
+        ]
+      },
+      "n_users": 1411
+    }
+  },
+  "full_info_item_knn_over_two_tower": {
+    "point": 0.212869,
+    "ci95": [
+      0.195716,
+      0.230724
+    ]
+  },
+  "logged_two_tower_minus_item_knn": {
+    "ci95": [
+      0.028718,
+      0.03527
+    ]
+  },
+  "share_of_resamples_with_rank_flip": 1.0,
+  "ndcg@10_logged": {
+    "lgbm_lambdarank": {
+      "mean": 0.58674,
+      "ci95": [
+        0.58146,
+        0.591935
+      ]
+    },
+    "lgbm_regression": {
+      "mean": 0.588611,
+      "ci95": [
+        0.583345,
+        0.593796
+      ]
+    },
+    "popularity": {
+      "mean": 0.523428,
+      "ci95": [
+        0.51886,
+        0.527926
+      ]
+    },
+    "random": {
+      "mean": 0.284427,
+      "ci95": [
+        0.28156,
+        0.287269
+      ]
+    },
+    "two_tower": {
+      "mean": 0.519092,
+      "ci95": [
+        0.513948,
+        0.52442
+      ]
+    },
+    "n_users": 7176
+  },
+  "lgbm_lift_over_popularity_logged": {
+    "point": 0.12453,
+    "ci95": [
+      0.120107,
+      0.128974
+    ]
+  },
+  "ndcg@10_full_info_two_stage": {
+    "lgbm_lambdarank": {
+      "mean": 0.671147,
+      "ci95": [
+        0.66294,
+        0.67975
+      ]
+    },
+    "lgbm_regression": {
+      "mean": 0.676066,
+      "ci95": [
+        0.667687,
+        0.684765
+      ]
+    },
+    "popularity": {
+      "mean": 0.646525,
+      "ci95": [
+        0.638798,
+        0.654616
+      ]
+    },
+    "random": {
+      "mean": 0.349191,
+      "ci95": [
+        0.343977,
+        0.355143
+      ]
+    },
+    "two_tower": {
+      "mean": 0.509315,
+      "ci95": [
+        0.498704,
+        0.520948
+      ]
+    },
+    "n_users": 1411
+  },
+  "lgbm_lift_over_popularity_full_info_two_stage": {
+    "point": 0.045692,
+    "ci95": [
+      0.040476,
+      0.051082
+    ]
+  },
+  "lift_ratio_logged_over_full_info": {
+    "point": 2.725439,
+    "ci95": [
+      2.413107,
+      3.086386
+    ]
+  },
+  "two_stage_like_rate@10": {
+    "lgbm_regression": {
+      "mean": 0.650035,
+      "ci95": [
+        0.638832,
+        0.661446
+      ]
+    },
+    "popularity": {
+      "mean": 0.578455,
+      "ci95": [
+        0.567682,
+        0.588519
+      ]
+    },
+    "base_rate": {
+      "mean": 0.046456,
+      "ci95": [
+        0.043982,
+        0.048802
+      ]
+    },
+    "lgbm_minus_popularity": {
+      "point": 0.07158,
+      "ci95": [
+        0.065058,
+        0.078526
+      ]
+    },
+    "n_users": 1411
+  }
+}

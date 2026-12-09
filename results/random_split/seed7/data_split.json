@@ -1,0 +1,31 @@
+{
+  "big_csv": {
+    "rows_raw": 12530806,
+    "rows_missing_timestamp": 0,
+    "rows_missing_watch_ratio": 0
+  },
+  "small_csv": {
+    "rows_raw": 4676570,
+    "rows_missing_timestamp": 181992,
+    "rows_missing_watch_ratio": 0
+  },
+  "small_pairs": 4676570,
+  "big_rows_overlapping_small_pairs": 0,
+  "big_repeat_views_dropped": 2229837,
+  "big_rows_used": 10300969,
+  "split": "random",
+  "random_split_seed": 7,
+  "rows_per_period": {
+    "0": 6179202,
+    "1": 2062368,
+    "2": 2059399
+  },
+  "big_users": 7176,
+  "big_items": 10728,
+  "small_users": 1411,
+  "small_items": 3327,
+  "small_like_rate": 0.04643894991414648,
+  "test_like_rate": 0.07694574970658916,
+  "small_users_in_history": 1411,
+  "small_items_in_history": 3327
+}

@@ -1,0 +1,62 @@
+{
+  "split_seed": 2026,
+  "n_validation_users": 705,
+  "n_test_users": 706,
+  "unlabeled_candidate_pairs_dropped": 6335,
+  "grid_size": 32,
+  "logged_eval_pick": {
+    "retriever": "two_tower",
+    "n_candidates": 200,
+    "ranker": "lgbm_regression"
+  },
+  "full_info_pick_on_validation": {
+    "retriever": "popularity",
+    "n_candidates": 50,
+    "ranker": "lgbm_regression",
+    "val_like_rate@10": 0.65078
+  },
+  "test_like_rate@10": {
+    "logged_pick": {
+      "mean": 0.661615,
+      "ci95": [
+        0.647167,
+        0.677341
+      ]
+    },
+    "full_info_pick": {
+      "mean": 0.668839,
+      "ci95": [
+        0.654249,
+        0.683853
+      ]
+    },
+    "two_tower_candidates_popularity_ranked": {
+      "mean": 0.590227,
+      "ci95": [
+        0.576629,
+        0.604674
+      ]
+    },
+    "base_rate": {
+      "mean": 0.043416,
+      "ci95": [
+        0.040273,
+        0.046652
+      ]
+    }
+  },
+  "gain_full_info_pick_minus_logged_pick": {
+    "points": 0.007224,
+    "ci95": [
+      -0.000425,
+      0.014876
+    ]
+  },
+  "relative_gain": {
+    "point": 0.010918,
+    "ci95": [
+      -0.000639,
+      0.02267
+    ]
+  }
+}
