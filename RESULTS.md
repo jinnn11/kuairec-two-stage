@@ -98,7 +98,38 @@ What this changes:
   split raises it only 2.5x / 3.1x / 2.7x, so most of the jump comes from history and test
   sharing a period, not from videos being already in history.
 
+### Concurrent load (`results/serving_load.json`, `scripts/bench_load.py`)
+
+Selected pipeline (kNN∪two-tower 400 + LightGBM), same uvicorn defaults as the sequential benchmark, with
+`--workers` 1, 2 and 4; Apple M3 Pro CPU. Client: asyncio + httpx spread over up to 4 processes that start at a
+barrier, on the same machine. 2,000 requests per run, every level run 5 times with a fresh client pool;
+120,000 timed requests, 0 errors.
+
+| Workers | In flight | Throughput, req/s: median [min–max] | p95 ms: median [min–max] | Connection layouts (runs) |
+|---|---|---|---|---|
+| 1 | 1 | 139 [136–140] | 7.9 [7.8–8.2] | [1]×5 |
+| 1 | 4 | 298 [296–300] | 15.5 [15.4–15.6] | [4]×5 |
+| 1 | 16 | 266 [265–267] | 75.1 [74.5–75.7] | [16]×5 |
+| 1 | 64 | 265 [246–273] | 297.0 [295.8–351.7] | [64]×5 |
+| 2 | 1 | 144 [140–146] | 7.7 [7.5–8.0] | [1]×5 |
+| 2 | 4 | 408 [390–446] | 11.3 [10.4–12.5] | [3, 1]×1, [2, 2]×4 |
+| 2 | 16 | 410 [350–416] | 55.9 [51.0–68.7] | [10, 6]×2, [8, 8]×3 |
+| 2 | 64 | 400 [397–418] | 245.6 [214.7–261.5] | [35, 29]×2, [32, 32]×2, [34, 30]×1 |
+| 4 | 1 | 150 [135–158] | 7.9 [7.0–8.8] | [1]×5 |
+| 4 | 4 | 434 [408–483] | 10.1 [9.2–12.9] | [3, 1]×2, [2, 1, 1]×2, [1, 1, 1, 1]×1 |
+| 4 | 16 | 590 [558–616] | 44.9 [37.5–65.4] | [5, 5, 3, 3]×1, [4, 4, 4, 4]×1, [5, 5, 5, 2]×2, [5, 4, 4, 2]×1 |
+| 4 | 64 | 590 [552–595] | 196.1 [188.3–214.6] | [17, 17, 16, 14]×2, [19, 16, 15, 14]×1, [17, 16, 16, 15]×1, [17, 17, 17, 12]×1 |
+
+- One worker saturates at ~265–300 req/s (the endpoint is CPU-bound Python).
+- **Placement matters.** uvicorn workers share one socket and each keep-alive connection stays on the worker that
+  accepted it, so multi-worker results depend on where the client's connections land (layout column: connections per
+  worker, estimated from the worker pid in each response). With 4 workers and 4 in flight, all four connections hit
+  distinct workers in 1 of 5 runs. Throughput ranges above include this spread.
+- With 1 request in flight there is one connection, so the 2- and 4-worker rows at 1 in flight measure one worker.
+- At 1 in flight the client p50 is 7.1 ms against 6.0 ms in the sequential benchmark: about half of the gap is
+  server handler time (p50 5.7 vs 5.3 ms) and half is client overhead (async httpx vs a reused sync connection).
+
 ## Not done / next
 
 - Main results use one time split; no hyperparameter search for either retriever.
-- Concurrency/throughput testing of the API (latency here is single-client).
+- Load test from a separate machine (here the client shares the laptop's CPU with the server).

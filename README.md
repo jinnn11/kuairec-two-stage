@@ -85,6 +85,10 @@ Gain: **+3.9 points [3.0, 4.9]**, i.e. **+6.2% relative [4.7%, 7.8%]**, paired o
 
 **4. Serving.** FastAPI endpoint, 1,000 sequential requests on an Apple M3 Pro CPU (`results/serving_latency*.json`):
 two-tower 200 -> LightGBM **p50 3.9 ms, p95 4.6 ms**; the selected kNN∪two-tower 400 -> LightGBM **p50 6.0 ms, p95 8.0 ms**.
+Under concurrent load (`results/serving_load.json`; 5 runs per level, 120,000 requests, 0 errors, client on the same laptop),
+one uvicorn worker saturates at ~265–300 req/s; 4 workers serve 434 req/s [408–483] at p95 10.1 ms with 4 requests
+in flight and 590 req/s [552–595] at p95 196 ms with 64 in flight (median [min–max]); multi-worker numbers depend
+on how keep-alive connections land on workers.
 
 ![retrieval](figures/retrieval_protocols.png)
 ![ranking](figures/ranking_protocols.png)
@@ -143,6 +147,7 @@ python scripts/bench_serving.py && python scripts/bench_serving.py --pipeline un
 python scripts/make_report.py    # tables, figures, results/headline.json
 python scripts/run_random_split.py  # robustness: random split, seeds 7/8/9 (~5 min)
 python scripts/ablation_seen_videos.py  # time split without unseen-video test views
+python scripts/bench_load.py     # concurrent load test, 1/2/4 workers x 5 repeats
 python -m pytest -q              # tests on a synthetic KuaiRec-shaped sample
 ```
 

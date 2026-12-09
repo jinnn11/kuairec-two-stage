@@ -145,3 +145,19 @@ def test_random_split(tmp_path, cfg):
     # periods interleave in time (unlike the time split)
     t = big.groupby("period").timestamp.agg(["min", "max"])
     assert t.loc[0, "max"] > t.loc[2, "min"]
+
+
+@pytest.mark.skipif(not HAS_LGB, reason="needs lightgbm (serve module)")
+def test_knn_cache(cfg):
+    """Second call loads the cache (same matrices); a settings change forces a refit."""
+    from dataclasses import replace
+
+    from k2s.serve import load_or_fit_knn
+
+    (cfg.artifact_dir / "item_knn.npz").unlink(missing_ok=True)
+    a = load_or_fit_knn(cfg, n_users=80, n_items=120)
+    b = load_or_fit_knn(cfg, n_users=80, n_items=120)
+    assert not a.loaded_from_cache and b.loaded_from_cache
+    assert (a.S != b.S).nnz == 0 and (a.X != b.X).nnz == 0
+    c = load_or_fit_knn(replace(cfg, knn_neighbors=5), n_users=80, n_items=120)
+    assert not c.loaded_from_cache and c.S.getnnz(axis=1).max() <= 5

@@ -1,0 +1,1947 @@
+{
+  "endpoint": "GET /recommend/{user_id}?k=10",
+  "pipeline": "union (item-kNN + two-tower, 400 candidates) + LightGBM",
+  "machine": "Apple M3 Pro (11 cores, Darwin 25.6.0), CPU only; client on the same machine",
+  "server": "uvicorn 0.56.0 defaults (--factory, --log-level warning), --workers 1/2/4; sync endpoint in the threadpool",
+  "client": "asyncio + httpx in min(4, N) spawned processes started at a barrier, N requests in flight in total, keep-alive connections",
+  "requests_per_run": 2000,
+  "repeats_per_level": 5,
+  "warmup_requests": 200,
+  "placement_note": "workers share one socket; each keep-alive connection stays on the worker that accepted it. connections_per_worker_est = round(requests on that worker x in-flight / requests).",
+  "summary": [
+    {
+      "workers": 1,
+      "in_flight": 1,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 139.2,
+      "p50_median": 7.14,
+      "p95_median": 7.87,
+      "p99_median": 8.34,
+      "rps_range": [
+        135.7,
+        140.1
+      ],
+      "p95_range": [
+        7.79,
+        8.24
+      ],
+      "connection_layouts": {
+        "[1]": 5
+      }
+    },
+    {
+      "workers": 1,
+      "in_flight": 4,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 298.5,
+      "p50_median": 13.21,
+      "p95_median": 15.47,
+      "p99_median": 17.25,
+      "rps_range": [
+        295.8,
+        299.7
+      ],
+      "p95_range": [
+        15.42,
+        15.6
+      ],
+      "connection_layouts": {
+        "[4]": 5
+      }
+    },
+    {
+      "workers": 1,
+      "in_flight": 16,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 266.4,
+      "p50_median": 59.33,
+      "p95_median": 75.1,
+      "p99_median": 86.26,
+      "rps_range": [
+        265.1,
+        266.7
+      ],
+      "p95_range": [
+        74.51,
+        75.73
+      ],
+      "connection_layouts": {
+        "[16]": 5
+      }
+    },
+    {
+      "workers": 1,
+      "in_flight": 64,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 265.4,
+      "p50_median": 236.02,
+      "p95_median": 296.96,
+      "p99_median": 334.75,
+      "rps_range": [
+        246.1,
+        273.3
+      ],
+      "p95_range": [
+        295.79,
+        351.67
+      ],
+      "connection_layouts": {
+        "[64]": 5
+      }
+    },
+    {
+      "workers": 2,
+      "in_flight": 1,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 143.9,
+      "p50_median": 6.89,
+      "p95_median": 7.71,
+      "p99_median": 8.34,
+      "rps_range": [
+        140.5,
+        145.6
+      ],
+      "p95_range": [
+        7.5,
+        7.99
+      ],
+      "connection_layouts": {
+        "[1]": 5
+      }
+    },
+    {
+      "workers": 2,
+      "in_flight": 4,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 407.5,
+      "p50_median": 9.42,
+      "p95_median": 11.26,
+      "p99_median": 13.01,
+      "rps_range": [
+        389.8,
+        446.3
+      ],
+      "p95_range": [
+        10.41,
+        12.54
+      ],
+      "connection_layouts": {
+        "[3, 1]": 1,
+        "[2, 2]": 4
+      }
+    },
+    {
+      "workers": 2,
+      "in_flight": 16,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 410.3,
+      "p50_median": 31.33,
+      "p95_median": 55.88,
+      "p99_median": 66.86,
+      "rps_range": [
+        349.8,
+        415.5
+      ],
+      "p95_range": [
+        51.02,
+        68.73
+      ],
+      "connection_layouts": {
+        "[10, 6]": 2,
+        "[8, 8]": 3
+      }
+    },
+    {
+      "workers": 2,
+      "in_flight": 64,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 399.9,
+      "p50_median": 118.89,
+      "p95_median": 245.58,
+      "p99_median": 284.04,
+      "rps_range": [
+        397.0,
+        417.9
+      ],
+      "p95_range": [
+        214.73,
+        261.53
+      ],
+      "connection_layouts": {
+        "[35, 29]": 2,
+        "[32, 32]": 2,
+        "[34, 30]": 1
+      }
+    },
+    {
+      "workers": 4,
+      "in_flight": 1,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 149.6,
+      "p50_median": 6.56,
+      "p95_median": 7.87,
+      "p99_median": 8.51,
+      "rps_range": [
+        134.6,
+        157.6
+      ],
+      "p95_range": [
+        6.98,
+        8.79
+      ],
+      "connection_layouts": {
+        "[1]": 5
+      }
+    },
+    {
+      "workers": 4,
+      "in_flight": 4,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 434.0,
+      "p50_median": 8.76,
+      "p95_median": 10.08,
+      "p99_median": 11.06,
+      "rps_range": [
+        407.6,
+        482.6
+      ],
+      "p95_range": [
+        9.25,
+        12.94
+      ],
+      "connection_layouts": {
+        "[3, 1]": 2,
+        "[2, 1, 1]": 2,
+        "[1, 1, 1, 1]": 1
+      }
+    },
+    {
+      "workers": 4,
+      "in_flight": 16,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 589.7,
+      "p50_median": 23.07,
+      "p95_median": 44.91,
+      "p99_median": 58.66,
+      "rps_range": [
+        557.5,
+        615.9
+      ],
+      "p95_range": [
+        37.5,
+        65.44
+      ],
+      "connection_layouts": {
+        "[5, 5, 3, 3]": 1,
+        "[4, 4, 4, 4]": 1,
+        "[5, 5, 5, 2]": 2,
+        "[5, 4, 4, 2]": 1
+      }
+    },
+    {
+      "workers": 4,
+      "in_flight": 64,
+      "repeats": 5,
+      "errors": 0,
+      "rps_median": 590.5,
+      "p50_median": 98.32,
+      "p95_median": 196.09,
+      "p99_median": 260.3,
+      "rps_range": [
+        551.6,
+        594.8
+      ],
+      "p95_range": [
+        188.35,
+        214.58
+      ],
+      "connection_layouts": {
+        "[17, 17, 16, 14]": 2,
+        "[19, 16, 15, 14]": 1,
+        "[17, 16, 16, 15]": 1,
+        "[17, 17, 17, 12]": 1
+      }
+    }
+  ],
+  "runs": [
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.366,
+      "throughput_rps": 139.2,
+      "latency_ms": {
+        "p50": 7.14,
+        "p95": 7.82,
+        "p99": 8.34
+      },
+      "server_handler_ms": {
+        "p50": 5.74,
+        "p95": 6.34,
+        "p99": 6.72
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 1,
+      "repeat": 0
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.327,
+      "throughput_rps": 139.6,
+      "latency_ms": {
+        "p50": 7.13,
+        "p95": 7.87,
+        "p99": 8.31
+      },
+      "server_handler_ms": {
+        "p50": 5.73,
+        "p95": 6.36,
+        "p99": 6.69
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 1,
+      "repeat": 1
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.398,
+      "throughput_rps": 138.9,
+      "latency_ms": {
+        "p50": 7.15,
+        "p95": 7.88,
+        "p99": 8.35
+      },
+      "server_handler_ms": {
+        "p50": 5.75,
+        "p95": 6.39,
+        "p99": 6.7
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 1,
+      "repeat": 2
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.737,
+      "throughput_rps": 135.7,
+      "latency_ms": {
+        "p50": 7.2,
+        "p95": 8.24,
+        "p99": 11.11
+      },
+      "server_handler_ms": {
+        "p50": 5.79,
+        "p95": 6.63,
+        "p99": 9.04
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 1,
+      "repeat": 3
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.274,
+      "throughput_rps": 140.1,
+      "latency_ms": {
+        "p50": 7.11,
+        "p95": 7.79,
+        "p99": 8.26
+      },
+      "server_handler_ms": {
+        "p50": 5.72,
+        "p95": 6.33,
+        "p99": 6.69
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 1,
+      "repeat": 4
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 6.674,
+      "throughput_rps": 299.7,
+      "latency_ms": {
+        "p50": 13.2,
+        "p95": 15.42,
+        "p99": 17.31
+      },
+      "server_handler_ms": {
+        "p50": 10.21,
+        "p95": 12.32,
+        "p99": 13.57
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        4
+      ],
+      "workers": 1,
+      "repeat": 0
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 6.717,
+      "throughput_rps": 297.8,
+      "latency_ms": {
+        "p50": 13.21,
+        "p95": 15.51,
+        "p99": 17.16
+      },
+      "server_handler_ms": {
+        "p50": 10.3,
+        "p95": 12.48,
+        "p99": 13.78
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        4
+      ],
+      "workers": 1,
+      "repeat": 1
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 6.687,
+      "throughput_rps": 299.1,
+      "latency_ms": {
+        "p50": 13.21,
+        "p95": 15.46,
+        "p99": 16.83
+      },
+      "server_handler_ms": {
+        "p50": 10.29,
+        "p95": 12.32,
+        "p99": 13.28
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        4
+      ],
+      "workers": 1,
+      "repeat": 2
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 6.7,
+      "throughput_rps": 298.5,
+      "latency_ms": {
+        "p50": 13.19,
+        "p95": 15.47,
+        "p99": 17.25
+      },
+      "server_handler_ms": {
+        "p50": 10.24,
+        "p95": 12.31,
+        "p99": 13.64
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        4
+      ],
+      "workers": 1,
+      "repeat": 3
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 6.76,
+      "throughput_rps": 295.8,
+      "latency_ms": {
+        "p50": 13.26,
+        "p95": 15.6,
+        "p99": 18.49
+      },
+      "server_handler_ms": {
+        "p50": 10.31,
+        "p95": 12.45,
+        "p99": 14.33
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        4
+      ],
+      "workers": 1,
+      "repeat": 4
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.544,
+      "throughput_rps": 265.1,
+      "latency_ms": {
+        "p50": 59.73,
+        "p95": 75.23,
+        "p99": 86.38
+      },
+      "server_handler_ms": {
+        "p50": 49.99,
+        "p95": 64.4,
+        "p99": 74.99
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        16
+      ],
+      "workers": 1,
+      "repeat": 0
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.499,
+      "throughput_rps": 266.7,
+      "latency_ms": {
+        "p50": 58.8,
+        "p95": 74.77,
+        "p99": 85.62
+      },
+      "server_handler_ms": {
+        "p50": 49.56,
+        "p95": 63.28,
+        "p99": 72.15
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        16
+      ],
+      "workers": 1,
+      "repeat": 1
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.505,
+      "throughput_rps": 266.5,
+      "latency_ms": {
+        "p50": 59.33,
+        "p95": 74.51,
+        "p99": 86.26
+      },
+      "server_handler_ms": {
+        "p50": 49.69,
+        "p95": 63.24,
+        "p99": 69.69
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        16
+      ],
+      "workers": 1,
+      "repeat": 2
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.522,
+      "throughput_rps": 265.9,
+      "latency_ms": {
+        "p50": 59.19,
+        "p95": 75.73,
+        "p99": 89.94
+      },
+      "server_handler_ms": {
+        "p50": 49.92,
+        "p95": 63.83,
+        "p99": 75.05
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        16
+      ],
+      "workers": 1,
+      "repeat": 3
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.507,
+      "throughput_rps": 266.4,
+      "latency_ms": {
+        "p50": 59.33,
+        "p95": 75.1,
+        "p99": 82.61
+      },
+      "server_handler_ms": {
+        "p50": 50.03,
+        "p95": 63.39,
+        "p99": 69.39
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        16
+      ],
+      "workers": 1,
+      "repeat": 4
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.537,
+      "throughput_rps": 265.4,
+      "latency_ms": {
+        "p50": 234.71,
+        "p95": 295.79,
+        "p99": 316.98
+      },
+      "server_handler_ms": {
+        "p50": 122.94,
+        "p95": 161.09,
+        "p99": 177.01
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        64
+      ],
+      "workers": 1,
+      "repeat": 0
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.517,
+      "throughput_rps": 266.1,
+      "latency_ms": {
+        "p50": 236.04,
+        "p95": 296.57,
+        "p99": 325.07
+      },
+      "server_handler_ms": {
+        "p50": 122.66,
+        "p95": 159.76,
+        "p99": 176.35
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        64
+      ],
+      "workers": 1,
+      "repeat": 1
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 8.127,
+      "throughput_rps": 246.1,
+      "latency_ms": {
+        "p50": 250.36,
+        "p95": 351.67,
+        "p99": 403.23
+      },
+      "server_handler_ms": {
+        "p50": 122.02,
+        "p95": 177.27,
+        "p99": 212.11
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        64
+      ],
+      "workers": 1,
+      "repeat": 2
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.319,
+      "throughput_rps": 273.3,
+      "latency_ms": {
+        "p50": 228.91,
+        "p95": 296.96,
+        "p99": 345.42
+      },
+      "server_handler_ms": {
+        "p50": 117.83,
+        "p95": 155.47,
+        "p99": 169.9
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        64
+      ],
+      "workers": 1,
+      "repeat": 3
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 7.565,
+      "throughput_rps": 264.4,
+      "latency_ms": {
+        "p50": 236.02,
+        "p95": 302.41,
+        "p99": 334.75
+      },
+      "server_handler_ms": {
+        "p50": 122.99,
+        "p95": 166.48,
+        "p99": 188.38
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        64
+      ],
+      "workers": 1,
+      "repeat": 4
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.032,
+      "throughput_rps": 142.5,
+      "latency_ms": {
+        "p50": 6.94,
+        "p95": 7.88,
+        "p99": 8.44
+      },
+      "server_handler_ms": {
+        "p50": 5.63,
+        "p95": 6.38,
+        "p99": 6.79
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 2,
+      "repeat": 0
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 13.893,
+      "throughput_rps": 144.0,
+      "latency_ms": {
+        "p50": 6.89,
+        "p95": 7.71,
+        "p99": 8.34
+      },
+      "server_handler_ms": {
+        "p50": 5.59,
+        "p95": 6.23,
+        "p99": 6.78
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 2,
+      "repeat": 1
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.234,
+      "throughput_rps": 140.5,
+      "latency_ms": {
+        "p50": 7.07,
+        "p95": 7.99,
+        "p99": 8.38
+      },
+      "server_handler_ms": {
+        "p50": 5.72,
+        "p95": 6.47,
+        "p99": 6.78
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 2,
+      "repeat": 2
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 13.734,
+      "throughput_rps": 145.6,
+      "latency_ms": {
+        "p50": 6.84,
+        "p95": 7.5,
+        "p99": 7.78
+      },
+      "server_handler_ms": {
+        "p50": 5.54,
+        "p95": 6.14,
+        "p99": 6.37
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 2,
+      "repeat": 3
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 13.9,
+      "throughput_rps": 143.9,
+      "latency_ms": {
+        "p50": 6.87,
+        "p95": 7.61,
+        "p99": 8.05
+      },
+      "server_handler_ms": {
+        "p50": 5.56,
+        "p95": 6.2,
+        "p99": 6.56
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 2,
+      "repeat": 4
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.039,
+      "throughput_rps": 396.9,
+      "latency_ms": {
+        "p50": 9.72,
+        "p95": 10.99,
+        "p99": 11.84
+      },
+      "server_handler_ms": {
+        "p50": 6.97,
+        "p95": 8.76,
+        "p99": 9.39
+      },
+      "requests_per_worker": [
+        1500,
+        500
+      ],
+      "connections_per_worker_est": [
+        3,
+        1
+      ],
+      "workers": 2,
+      "repeat": 0
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.908,
+      "throughput_rps": 407.5,
+      "latency_ms": {
+        "p50": 9.42,
+        "p95": 12.49,
+        "p99": 15.55
+      },
+      "server_handler_ms": {
+        "p50": 7.26,
+        "p95": 9.49,
+        "p99": 10.93
+      },
+      "requests_per_worker": [
+        1000,
+        1000
+      ],
+      "connections_per_worker_est": [
+        2,
+        2
+      ],
+      "workers": 2,
+      "repeat": 1
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.481,
+      "throughput_rps": 446.3,
+      "latency_ms": {
+        "p50": 8.75,
+        "p95": 10.41,
+        "p99": 11.78
+      },
+      "server_handler_ms": {
+        "p50": 6.77,
+        "p95": 8.12,
+        "p99": 8.96
+      },
+      "requests_per_worker": [
+        1000,
+        1000
+      ],
+      "connections_per_worker_est": [
+        2,
+        2
+      ],
+      "workers": 2,
+      "repeat": 2
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.131,
+      "throughput_rps": 389.8,
+      "latency_ms": {
+        "p50": 10.03,
+        "p95": 12.54,
+        "p99": 14.85
+      },
+      "server_handler_ms": {
+        "p50": 7.62,
+        "p95": 9.67,
+        "p99": 10.86
+      },
+      "requests_per_worker": [
+        1000,
+        1000
+      ],
+      "connections_per_worker_est": [
+        2,
+        2
+      ],
+      "workers": 2,
+      "repeat": 3
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.659,
+      "throughput_rps": 429.2,
+      "latency_ms": {
+        "p50": 9.03,
+        "p95": 11.26,
+        "p99": 13.01
+      },
+      "server_handler_ms": {
+        "p50": 7.0,
+        "p95": 8.78,
+        "p99": 9.69
+      },
+      "requests_per_worker": [
+        1000,
+        1000
+      ],
+      "connections_per_worker_est": [
+        2,
+        2
+      ],
+      "workers": 2,
+      "repeat": 4
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.422,
+      "throughput_rps": 368.9,
+      "latency_ms": {
+        "p50": 29.25,
+        "p95": 64.89,
+        "p99": 76.93
+      },
+      "server_handler_ms": {
+        "p50": 24.29,
+        "p95": 55.08,
+        "p99": 63.18
+      },
+      "requests_per_worker": [
+        1203,
+        797
+      ],
+      "connections_per_worker_est": [
+        10,
+        6
+      ],
+      "workers": 2,
+      "repeat": 0
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.862,
+      "throughput_rps": 411.3,
+      "latency_ms": {
+        "p50": 31.33,
+        "p95": 55.88,
+        "p99": 66.86
+      },
+      "server_handler_ms": {
+        "p50": 26.14,
+        "p95": 47.58,
+        "p99": 54.39
+      },
+      "requests_per_worker": [
+        1053,
+        947
+      ],
+      "connections_per_worker_est": [
+        8,
+        8
+      ],
+      "workers": 2,
+      "repeat": 1
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.813,
+      "throughput_rps": 415.5,
+      "latency_ms": {
+        "p50": 36.02,
+        "p95": 51.02,
+        "p99": 60.79
+      },
+      "server_handler_ms": {
+        "p50": 29.88,
+        "p95": 43.37,
+        "p99": 50.47
+      },
+      "requests_per_worker": [
+        1028,
+        972
+      ],
+      "connections_per_worker_est": [
+        8,
+        8
+      ],
+      "workers": 2,
+      "repeat": 2
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.875,
+      "throughput_rps": 410.3,
+      "latency_ms": {
+        "p50": 36.71,
+        "p95": 51.31,
+        "p99": 59.42
+      },
+      "server_handler_ms": {
+        "p50": 30.28,
+        "p95": 43.15,
+        "p99": 49.06
+      },
+      "requests_per_worker": [
+        1028,
+        972
+      ],
+      "connections_per_worker_est": [
+        8,
+        8
+      ],
+      "workers": 2,
+      "repeat": 3
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.718,
+      "throughput_rps": 349.8,
+      "latency_ms": {
+        "p50": 31.2,
+        "p95": 68.73,
+        "p99": 79.56
+      },
+      "server_handler_ms": {
+        "p50": 25.71,
+        "p95": 58.35,
+        "p99": 67.02
+      },
+      "requests_per_worker": [
+        1211,
+        789
+      ],
+      "connections_per_worker_est": [
+        10,
+        6
+      ],
+      "workers": 2,
+      "repeat": 4
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.002,
+      "throughput_rps": 399.9,
+      "latency_ms": {
+        "p50": 93.38,
+        "p95": 261.53,
+        "p99": 306.85
+      },
+      "server_handler_ms": {
+        "p50": 75.71,
+        "p95": 181.28,
+        "p99": 205.06
+      },
+      "requests_per_worker": [
+        1109,
+        891
+      ],
+      "connections_per_worker_est": [
+        35,
+        29
+      ],
+      "workers": 2,
+      "repeat": 0
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.786,
+      "throughput_rps": 417.9,
+      "latency_ms": {
+        "p50": 118.89,
+        "p95": 245.58,
+        "p99": 284.04
+      },
+      "server_handler_ms": {
+        "p50": 93.53,
+        "p95": 189.13,
+        "p99": 211.59
+      },
+      "requests_per_worker": [
+        1009,
+        991
+      ],
+      "connections_per_worker_est": [
+        32,
+        32
+      ],
+      "workers": 2,
+      "repeat": 1
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.034,
+      "throughput_rps": 397.3,
+      "latency_ms": {
+        "p50": 156.45,
+        "p95": 214.73,
+        "p99": 249.52
+      },
+      "server_handler_ms": {
+        "p50": 121.01,
+        "p95": 170.98,
+        "p99": 192.91
+      },
+      "requests_per_worker": [
+        1010,
+        990
+      ],
+      "connections_per_worker_est": [
+        32,
+        32
+      ],
+      "workers": 2,
+      "repeat": 2
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 5.038,
+      "throughput_rps": 397.0,
+      "latency_ms": {
+        "p50": 107.26,
+        "p95": 260.14,
+        "p99": 286.7
+      },
+      "server_handler_ms": {
+        "p50": 86.23,
+        "p95": 190.54,
+        "p99": 212.67
+      },
+      "requests_per_worker": [
+        1097,
+        903
+      ],
+      "connections_per_worker_est": [
+        35,
+        29
+      ],
+      "workers": 2,
+      "repeat": 3
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.915,
+      "throughput_rps": 406.9,
+      "latency_ms": {
+        "p50": 141.79,
+        "p95": 215.97,
+        "p99": 252.3
+      },
+      "server_handler_ms": {
+        "p50": 109.34,
+        "p95": 172.86,
+        "p99": 197.33
+      },
+      "requests_per_worker": [
+        1059,
+        941
+      ],
+      "connections_per_worker_est": [
+        34,
+        30
+      ],
+      "workers": 2,
+      "repeat": 4
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.861,
+      "throughput_rps": 134.6,
+      "latency_ms": {
+        "p50": 7.25,
+        "p95": 8.79,
+        "p99": 9.48
+      },
+      "server_handler_ms": {
+        "p50": 5.87,
+        "p95": 7.08,
+        "p99": 7.57
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 4,
+      "repeat": 0
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 14.126,
+      "throughput_rps": 141.6,
+      "latency_ms": {
+        "p50": 6.97,
+        "p95": 8.25,
+        "p99": 9.03
+      },
+      "server_handler_ms": {
+        "p50": 5.64,
+        "p95": 6.64,
+        "p99": 7.23
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 4,
+      "repeat": 1
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 12.688,
+      "throughput_rps": 157.6,
+      "latency_ms": {
+        "p50": 6.32,
+        "p95": 6.98,
+        "p99": 7.33
+      },
+      "server_handler_ms": {
+        "p50": 5.21,
+        "p95": 5.75,
+        "p99": 6.02
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 4,
+      "repeat": 2
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 12.817,
+      "throughput_rps": 156.0,
+      "latency_ms": {
+        "p50": 6.35,
+        "p95": 7.01,
+        "p99": 7.97
+      },
+      "server_handler_ms": {
+        "p50": 5.23,
+        "p95": 5.78,
+        "p99": 6.34
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 4,
+      "repeat": 3
+    },
+    {
+      "in_flight": 1,
+      "client_processes": 1,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 13.369,
+      "throughput_rps": 149.6,
+      "latency_ms": {
+        "p50": 6.56,
+        "p95": 7.87,
+        "p99": 8.51
+      },
+      "server_handler_ms": {
+        "p50": 5.39,
+        "p95": 6.35,
+        "p99": 6.83
+      },
+      "requests_per_worker": [
+        2000
+      ],
+      "connections_per_worker_est": [
+        1
+      ],
+      "workers": 4,
+      "repeat": 4
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.663,
+      "throughput_rps": 428.9,
+      "latency_ms": {
+        "p50": 8.97,
+        "p95": 10.08,
+        "p99": 11.06
+      },
+      "server_handler_ms": {
+        "p50": 6.45,
+        "p95": 8.07,
+        "p99": 8.58
+      },
+      "requests_per_worker": [
+        1500,
+        500
+      ],
+      "connections_per_worker_est": [
+        3,
+        1
+      ],
+      "workers": 4,
+      "repeat": 0
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.144,
+      "throughput_rps": 482.6,
+      "latency_ms": {
+        "p50": 7.77,
+        "p95": 9.25,
+        "p99": 9.97
+      },
+      "server_handler_ms": {
+        "p50": 6.13,
+        "p95": 7.3,
+        "p99": 7.74
+      },
+      "requests_per_worker": [
+        1000,
+        500,
+        500
+      ],
+      "connections_per_worker_est": [
+        2,
+        1,
+        1
+      ],
+      "workers": 4,
+      "repeat": 1
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.609,
+      "throughput_rps": 434.0,
+      "latency_ms": {
+        "p50": 8.89,
+        "p95": 9.9,
+        "p99": 10.46
+      },
+      "server_handler_ms": {
+        "p50": 6.4,
+        "p95": 7.93,
+        "p99": 8.45
+      },
+      "requests_per_worker": [
+        1500,
+        500
+      ],
+      "connections_per_worker_est": [
+        3,
+        1
+      ],
+      "workers": 4,
+      "repeat": 2
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.48,
+      "throughput_rps": 446.5,
+      "latency_ms": {
+        "p50": 8.59,
+        "p95": 11.21,
+        "p99": 14.96
+      },
+      "server_handler_ms": {
+        "p50": 6.67,
+        "p95": 8.61,
+        "p99": 10.51
+      },
+      "requests_per_worker": [
+        500,
+        500,
+        500,
+        500
+      ],
+      "connections_per_worker_est": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "workers": 4,
+      "repeat": 3
+    },
+    {
+      "in_flight": 4,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 4.907,
+      "throughput_rps": 407.6,
+      "latency_ms": {
+        "p50": 8.76,
+        "p95": 12.94,
+        "p99": 18.81
+      },
+      "server_handler_ms": {
+        "p50": 6.87,
+        "p95": 9.59,
+        "p99": 12.56
+      },
+      "requests_per_worker": [
+        1000,
+        500,
+        500
+      ],
+      "connections_per_worker_est": [
+        2,
+        1,
+        1
+      ],
+      "workers": 4,
+      "repeat": 4
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.485,
+      "throughput_rps": 573.9,
+      "latency_ms": {
+        "p50": 15.44,
+        "p95": 65.44,
+        "p99": 78.59
+      },
+      "server_handler_ms": {
+        "p50": 10.73,
+        "p95": 52.5,
+        "p99": 66.29
+      },
+      "requests_per_worker": [
+        675,
+        634,
+        377,
+        314
+      ],
+      "connections_per_worker_est": [
+        5,
+        5,
+        3,
+        3
+      ],
+      "workers": 4,
+      "repeat": 0
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.392,
+      "throughput_rps": 589.7,
+      "latency_ms": {
+        "p50": 23.07,
+        "p95": 47.06,
+        "p99": 63.23
+      },
+      "server_handler_ms": {
+        "p50": 16.81,
+        "p95": 37.42,
+        "p99": 47.21
+      },
+      "requests_per_worker": [
+        517,
+        507,
+        495,
+        481
+      ],
+      "connections_per_worker_est": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "workers": 4,
+      "repeat": 1
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.379,
+      "throughput_rps": 591.9,
+      "latency_ms": {
+        "p50": 26.09,
+        "p95": 37.5,
+        "p99": 45.51
+      },
+      "server_handler_ms": {
+        "p50": 19.57,
+        "p95": 29.51,
+        "p99": 34.86
+      },
+      "requests_per_worker": [
+        592,
+        587,
+        585,
+        236
+      ],
+      "connections_per_worker_est": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "workers": 4,
+      "repeat": 2
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.247,
+      "throughput_rps": 615.9,
+      "latency_ms": {
+        "p50": 23.08,
+        "p95": 39.32,
+        "p99": 45.0
+      },
+      "server_handler_ms": {
+        "p50": 17.52,
+        "p95": 32.27,
+        "p99": 37.19
+      },
+      "requests_per_worker": [
+        600,
+        575,
+        565,
+        260
+      ],
+      "connections_per_worker_est": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "workers": 4,
+      "repeat": 3
+    },
+    {
+      "in_flight": 16,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.587,
+      "throughput_rps": 557.5,
+      "latency_ms": {
+        "p50": 21.04,
+        "p95": 44.91,
+        "p99": 58.66
+      },
+      "server_handler_ms": {
+        "p50": 15.64,
+        "p95": 36.85,
+        "p99": 44.51
+      },
+      "requests_per_worker": [
+        662,
+        554,
+        519,
+        265
+      ],
+      "connections_per_worker_est": [
+        5,
+        4,
+        4,
+        2
+      ],
+      "workers": 4,
+      "repeat": 4
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.37,
+      "throughput_rps": 593.5,
+      "latency_ms": {
+        "p50": 96.71,
+        "p95": 195.58,
+        "p99": 244.89
+      },
+      "server_handler_ms": {
+        "p50": 72.62,
+        "p95": 155.0,
+        "p99": 197.59
+      },
+      "requests_per_worker": [
+        540,
+        519,
+        496,
+        445
+      ],
+      "connections_per_worker_est": [
+        17,
+        17,
+        16,
+        14
+      ],
+      "workers": 4,
+      "repeat": 0
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.362,
+      "throughput_rps": 594.8,
+      "latency_ms": {
+        "p50": 75.15,
+        "p95": 214.58,
+        "p99": 262.47
+      },
+      "server_handler_ms": {
+        "p50": 56.5,
+        "p95": 156.76,
+        "p99": 189.5
+      },
+      "requests_per_worker": [
+        593,
+        496,
+        469,
+        442
+      ],
+      "connections_per_worker_est": [
+        19,
+        16,
+        15,
+        14
+      ],
+      "workers": 4,
+      "repeat": 1
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.387,
+      "throughput_rps": 590.5,
+      "latency_ms": {
+        "p50": 98.32,
+        "p95": 188.35,
+        "p99": 246.18
+      },
+      "server_handler_ms": {
+        "p50": 66.52,
+        "p95": 135.57,
+        "p99": 168.92
+      },
+      "requests_per_worker": [
+        539,
+        514,
+        493,
+        454
+      ],
+      "connections_per_worker_est": [
+        17,
+        16,
+        16,
+        15
+      ],
+      "workers": 4,
+      "repeat": 2
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.461,
+      "throughput_rps": 577.8,
+      "latency_ms": {
+        "p50": 99.02,
+        "p95": 196.09,
+        "p99": 260.3
+      },
+      "server_handler_ms": {
+        "p50": 67.76,
+        "p95": 142.87,
+        "p99": 173.33
+      },
+      "requests_per_worker": [
+        536,
+        517,
+        509,
+        438
+      ],
+      "connections_per_worker_est": [
+        17,
+        17,
+        16,
+        14
+      ],
+      "workers": 4,
+      "repeat": 3
+    },
+    {
+      "in_flight": 64,
+      "client_processes": 4,
+      "requests": 2000,
+      "errors": 0,
+      "seconds": 3.626,
+      "throughput_rps": 551.6,
+      "latency_ms": {
+        "p50": 103.9,
+        "p95": 209.29,
+        "p99": 267.99
+      },
+      "server_handler_ms": {
+        "p50": 74.95,
+        "p95": 163.55,
+        "p99": 205.62
+      },
+      "requests_per_worker": [
+        544,
+        540,
+        532,
+        384
+      ],
+      "connections_per_worker_est": [
+        17,
+        17,
+        17,
+        12
+      ],
+      "workers": 4,
+      "repeat": 4
+    }
+  ]
+}

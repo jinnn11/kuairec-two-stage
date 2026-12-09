@@ -19,6 +19,47 @@ from .config import Config
 from .data import HIST, TEST
 
 
+def load_or_fit_knn(cfg: Config, big: pd.DataFrame | None = None, n_users: int | None = None,
+                    n_items: int | None = None):
+    """Item-kNN for serving, cached in artifacts/item_knn.npz so each worker process just loads it.
+
+    The cache stores the settings and a fingerprint of the training likes; any mismatch refits it.
+    """
+    import hashlib
+
+    import scipy.sparse as sp
+
+    from .retrieval import ItemKNN
+
+    if big is None:
+        big = pd.read_parquet(cfg.work_dir / "big.parquet", columns=["user_id", "video_id", "period", "watch_ratio"])
+    if n_users is None or n_items is None:
+        emb = np.load(cfg.artifact_dir / "two_tower.npz")
+        n_users, n_items = emb["user_emb"].shape[0], emb["item_emb"].shape[0]
+    hist = big[(big.period == HIST) & (big.watch_ratio > cfg.like_threshold)]
+    h = hashlib.sha1()
+    h.update(np.ascontiguousarray(hist.user_id.to_numpy(np.int64)).tobytes())
+    h.update(np.ascontiguousarray(hist.video_id.to_numpy(np.int64)).tobytes())
+    meta = {"knn_neighbors": cfg.knn_neighbors, "like_threshold": cfg.like_threshold, "n_users": n_users,
+            "n_items": n_items, "fingerprint": h.hexdigest()}
+    path = cfg.artifact_dir / "item_knn.npz"
+    if path.exists():
+        z = np.load(path)
+        stored = {k: z[k].item() if k in z.files else None for k in meta}
+        if stored == meta:
+            m = ItemKNN(n_users, n_items, cfg.knn_neighbors)
+            m.S = sp.csr_matrix((z["S_data"], z["S_indices"], z["S_indptr"]), shape=(n_items, n_items))
+            m.X = sp.csr_matrix((z["X_data"], z["X_indices"], z["X_indptr"]), shape=(n_users, n_items))
+            m.pop = z["pop"]
+            m.loaded_from_cache = True
+            return m
+    m = ItemKNN(n_users, n_items, cfg.knn_neighbors).fit(hist)
+    np.savez(path, S_data=m.S.data, S_indices=m.S.indices, S_indptr=m.S.indptr,
+             X_data=m.X.data, X_indices=m.X.indices, X_indptr=m.X.indptr, pop=m.pop, **meta)
+    m.loaded_from_cache = False
+    return m
+
+
 def create_app(cfg: Config | None = None, pipeline: str | None = None) -> FastAPI:
     cfg = cfg or Config()
     pipeline = pipeline or os.environ.get("K2S_PIPELINE", "two_tower")
@@ -29,11 +70,7 @@ def create_app(cfg: Config | None = None, pipeline: str | None = None) -> FastAP
     user_emb, item_emb = emb["user_emb"], emb["item_emb"]
     ranker = lgb.Booster(model_file=str(cfg.artifact_dir / "lgbm_regression.txt"))
     big = pd.read_parquet(cfg.work_dir / "big.parquet", columns=["user_id", "video_id", "period", "watch_ratio"])
-    knn = None
-    if pipeline == "union":
-        from .retrieval import ItemKNN
-        hist = big[(big.period == HIST) & (big.watch_ratio > cfg.like_threshold)]
-        knn = ItemKNN(user_emb.shape[0], item_emb.shape[0], cfg.knn_neighbors).fit(hist)
+    knn = load_or_fit_knn(cfg, big, user_emb.shape[0], item_emb.shape[0]) if pipeline == "union" else None
     seen_df = big[big.period != TEST]
     seen = {int(u): g.to_numpy() for u, g in seen_df.groupby("user_id").video_id}
     catalog = np.sort(big.video_id.unique())
@@ -76,7 +113,7 @@ def create_app(cfg: Config | None = None, pipeline: str | None = None) -> FastAP
         order = np.argsort(-pred)[:k]
         t3 = time.perf_counter()
         return {
-            "user_id": user_id, "pipeline": pipeline,
+            "user_id": user_id, "pipeline": pipeline, "worker_pid": os.getpid(),
             "items": [int(i) for i in cand[order]],
             "scores": [round(float(p), 4) for p in pred[order]],
             "timings_ms": {"retrieval": (t1 - t0) * 1e3, "features": (t2 - t1) * 1e3,
